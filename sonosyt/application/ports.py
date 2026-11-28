@@ -147,4 +147,5 @@ class Network(Protocol):
 
 class Tools(Protocol):
     def ytdlp_version(self) -> str: ...
-    def latest_server_version(self) -> str | None: ...  # newest published server, None if unknown
+    def latest_server_version(self) -> str | None: ...
+    def bot_protection(self) -> dict | None: ...  # the PO-token provider's {"version"}, None if none runs  # newest published server, None if unknown

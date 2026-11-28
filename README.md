@@ -298,6 +298,12 @@ zwischen den VLANs erlauben:
 
 - Der Server hat **keine Anmeldung**: Jeder im Netzwerk kann ihn bedienen. Nicht ins Internet
   freigeben.
+- **Bot-Schutz:** Das Docker-Image enthält den PO-Token-Dienst
+  [bgutil-ytdlp-pot-provider](https://github.com/Brainicism/bgutil-ytdlp-pot-provider). sonosyt
+  startet ihn selbst (nur lokal auf `127.0.0.1:4416`); er weist YouTube gegenüber nach, dass die
+  Anfragen von einem echten Player kommen – ganz ohne Anmeldung. Ob er läuft, zeigt
+  Einstellungen → „Verbindung prüfen“. Ohne Docker lässt er sich nach dessen Anleitung
+  installieren; yt-dlp findet ihn dann ebenfalls von selbst.
 - YouTube ändert sich häufig. Der Docker-Container hält yt-dlp deshalb selbst aktuell
   (beim Start und einmal täglich). Ohne Docker: `sonosyt serve --auto-update` oder von Hand
   `.venv/bin/pip install -U yt-dlp`.

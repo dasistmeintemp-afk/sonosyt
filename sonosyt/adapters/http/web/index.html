@@ -3350,6 +3350,9 @@ $('runDiagnose').onclick = async () => {
   $('diagnosis').replaceChildren(
     checkLine(d.youtube, 'Server → YouTube',
       d.youtube ? 'Der Server erreicht YouTube.' : 'Der Server kommt nicht ins Internet zu YouTube.'),
+    checkLine(d.bot_protection, 'Bot-Schutz',
+      d.bot_protection ? 'Der PO-Token-Dienst läuft – YouTube hält den Server nicht für einen Bot.'
+        : 'Der PO-Token-Dienst läuft nicht. YouTube fragt dann eher „Bist du ein Bot?“ – Container neu starten oder ein YouTube-Konto hinterlegen.'),
     checkLine(d.speaker, `Server → ${speaker()}`,
       d.speaker ? 'Der Lautsprecher antwortet.' : 'Der Lautsprecher antwortet nicht (Port 1400).'),
     checkLine(fetched, `${speaker()} → Server`,

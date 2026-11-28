@@ -60,6 +60,10 @@ def cmd_serve(args) -> int:
         normalize=args.normalize,
     )
     server = make_server(app, args.host, args.port, args.allow_host, args.public_url)
+    if os.environ.get("SONOSYT_POT_HOME"):   # the Docker image ships the PO-token provider
+        from .pot_provider import PotProvider
+
+        PotProvider(os.environ["SONOSYT_POT_HOME"]).start()
     app.monitor.start()
     if args.auto_update:
         from .updater import start_auto_update

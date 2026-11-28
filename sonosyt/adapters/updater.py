@@ -72,6 +72,11 @@ class YtDlpTools:
     def latest_server_version(self) -> str | None:
         return latest_server_version()
 
+    def bot_protection(self) -> dict | None:
+        from .pot_provider import ping
+
+        return ping()
+
 
 # The published server image. Its tags are the release versions (0.2.<build>).
 IMAGE = "dasistmeintemp-afk/sonosyt"

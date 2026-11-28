@@ -110,6 +110,9 @@ class FakeTools:
     def latest_server_version(self):
         return self.latest
 
+    def bot_protection(self):
+        return {"version": "2.0.2"}
+
 
 class FakeLyrics:
     def search(self, params):
@@ -471,7 +474,7 @@ def test_more_results_bulk_playlists_eq_and_diagnose(srv, monkeypatch):
         (_ for _ in ()).throw(OSError("blocked")) if "youtube" in str(url) else real(url, timeout=timeout)))
     diagnosis = json.loads(call(base + "/api/diagnose?speaker=K%C3%BCche")[2])
     assert diagnosis == {"youtube": False, "speaker": True, "fetched_ago": None,
-                         "stream_base": f"http://10.0.0.2:{app.port}"}
+                         "stream_base": f"http://10.0.0.2:{app.port}", "bot_protection": True}
     call(base + f"/stream/{VID}.mp3")
     assert json.loads(call(base + "/api/diagnose?speaker=K%C3%BCche")[2])["fetched_ago"] <= 5
 

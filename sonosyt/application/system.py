@@ -97,4 +97,5 @@ class SystemService:
             "speaker": self.speakers.reachable(speaker),
             "fetched_ago": None if fetched is None else int(time.time() - fetched),
             "stream_base": self.playback.base_url(address),
+            "bot_protection": bool(self.tools.bot_protection()),
         }
