@@ -15,6 +15,45 @@ wandelt sie mit ffmpeg in MP3 um und reicht sie den Lautsprechern über HTTP. Ge
 - **Android-App**: Fernbedienung für den Server. Sie zeigt dessen Oberfläche und nimmt Links
   entgegen, die du in der YouTube-App über „Teilen" an sie schickst.
 
+## Weitergeben (z. B. an Freunde)
+
+Jeder Haushalt braucht **seinen eigenen Server**, denn er muss im selben Netz wie die
+Lautsprecher laufen. Was du verschickst, ist also diese Anleitung:
+
+1. **Server:** ein Gerät mit Docker im Heimnetz (NAS, Raspberry Pi, Mini-PC). Unraid: siehe
+   unten. Sonst genügt ein Befehl (Adresse eines Lautsprechers nur nötig, wenn die Sonos in
+   einem anderen Netz/VLAN hängen):
+   ```sh
+   docker run -d --name sonosyt --restart unless-stopped --network host \
+     -v sonosyt-daten:/cache ghcr.io/dasistmeintemp-afk/sonosyt:latest
+   ```
+2. **App:** [sonosyt.apk](https://github.com/dasistmeintemp-afk/sonosyt/releases/latest/download/sonosyt.apk)
+   aufs Android-Handy laden und installieren; beim ersten Start die Adresse des Servers
+   eintragen, z. B. `http://192.168.1.20:8327`. Am iPhone oder Computer geht dieselbe Adresse
+   im Browser.
+3. **Klappt etwas nicht:** Einstellungen → „Verbindung prüfen" zeigt, ob YouTube, die
+   Lautsprecher und der Rückweg vom Lautsprecher zum Server funktionieren.
+
+Updates kommen von selbst: Die App meldet neue Versionen und installiert sie mit einem Tipp,
+der Server aktualisiert sich über Unraid bzw. `docker pull` + Neustart. Jeder Haushalt hat
+seine eigene Bibliothek; nichts davon geht an dich oder an Dritte.
+
+**Bevor du die APK weitergibst – eigener Signierschlüssel (empfohlen):** Der Schlüssel im
+Repository ist öffentlich; mit ihm könnte jeder eine veränderte App bauen, die sich als Update
+installieren lässt. Einmalig am Computer:
+
+```sh
+keytool -genkeypair -keystore release.keystore -alias sonosyt -keyalg RSA -keysize 4096 -validity 20000
+base64 -w0 release.keystore > release.txt     # macOS: base64 -i release.keystore -o release.txt
+```
+
+Dann auf GitHub unter *Settings → Secrets and variables → Actions* drei Secrets anlegen:
+`KEYSTORE_BASE64` (Inhalt von `release.txt`), `KEYSTORE_PASSWORD` (das gewählte Passwort) und
+`KEYSTORE_ALIAS` (`sonosyt`). Ab dem nächsten Build ist die App damit signiert. Weil sich die
+Signatur ändert, muss die App **einmal** deinstalliert und neu installiert werden (Bibliothek
+und Einstellungen liegen auf dem Server und bleiben erhalten). `release.keystore` gut
+aufheben – ohne ihn lassen sich keine Updates mehr bauen.
+
 ## Server installieren
 
 Der Server muss **im selben Netzwerk wie die Sonos-Lautsprecher** laufen, solange Musik spielt.
@@ -125,6 +164,12 @@ Danach:
   Streamingdienste), damit auf ein leises Video kein viel zu lautes folgt. Abschalten mit
   `SONOSYT_NORMALIZE=0`. Gilt für neu umgewandelte Titel – wer alle angleichen will, leert
   einmal den Zwischenspeicher (Einstellungen).
+- **YouTube-Konto (optional)** (Einstellungen → YouTube): Mit einer Anmeldung erscheinen in der
+  Bibliothek unter „YouTube" deine Playlists, „Mag ich" und „Später ansehen"; altersbeschränkte
+  Videos spielen, und YouTube fragt seltener „Bist du ein Bot?". Dafür am Computer mit der
+  Browser-Erweiterung „Get cookies.txt LOCALLY" auf youtube.com die Datei `cookies.txt`
+  exportieren und hochladen. Gespeichert werden nur die youtube.com- und google.com-Einträge,
+  nur auf deinem Server (`youtube-cookies.txt` im Datenordner). Am besten ein Zweitkonto nehmen.
 - **Charts** (auf „Start"): die aktuell meistgehörten Songs (Deutschland, täglich aktuell) als
   Leiste mit Platzierung – ein Tipp spielt den Song, „Alle" die ganze Liste. Der Server sucht
   jeden Song auf YouTube und bevorzugt dabei das offizielle Video bzw. den Song selbst statt
@@ -257,9 +302,9 @@ zwischen den VLANs erlauben:
   (beim Start und einmal täglich). Ohne Docker: `sonosyt serve --auto-update` oder von Hand
   `.venv/bin/pip install -U yt-dlp`.
 - Favoriten, Verlauf und Autoplay-Einstellung liegen in `library.json` im Cache-Verzeichnis.
-- Die APK ist mit einem Schlüssel signiert, der offen in diesem Repository liegt
-  (`android/sonosyt.keystore`), damit Updates sich ohne Deinstallation einspielen lassen.
-  Installiere deshalb nur APKs aus diesem Repository.
+- Ohne eigene Secrets ist die APK mit einem Schlüssel signiert, der offen in diesem Repository
+  liegt (`android/sonosyt.keystore`). Vor dem Weitergeben besser einen eigenen hinterlegen
+  (siehe „Weitergeben"). Installiere nur APKs aus diesem Repository.
 - Bitte die Nutzungsbedingungen von YouTube und das Urheberrecht beachten.
 
 ## Architektur

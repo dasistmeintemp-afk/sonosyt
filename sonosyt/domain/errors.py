@@ -7,3 +7,7 @@ class SpeakerError(Exception):
 
 class MediaError(Exception):
     """A video or playlist cannot be found, fetched or played."""
+
+
+class UserError(ValueError):
+    """Something the user can fix; the message is meant for them as it is."""

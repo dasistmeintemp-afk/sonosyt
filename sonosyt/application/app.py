@@ -5,6 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from .alarms import AlarmService
+from .account import AccountService
 from .artists import ArtistService
 from .background import AutoplayService, Monitor
 from .charts import ChartService
@@ -32,3 +33,4 @@ class Application:
     system: SystemService
     charts: ChartService
     artists: ArtistService
+    account: AccountService

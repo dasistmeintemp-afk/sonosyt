@@ -504,7 +504,7 @@ def test_unplayable_video_is_reported_instead_of_silently_queued(srv):
     call(base + "/api/search?q=beatles")
     status, _, body = call(base + "/api/play", {"speaker": "Küche", "ids": [VID]})
     assert status == 502
-    assert json.loads(body)["error"] == "Dieses Video lässt sich nicht abspielen: Sign in to confirm your age"
+    assert "YouTube-Konto" in json.loads(body)["error"]
     assert sonos.enqueued == []
     assert playback_error("") == "Dieses Video lässt sich nicht abspielen: unbekannter Fehler"
 
@@ -702,3 +702,32 @@ def test_radio_follow_and_artist_routes(srv):
     assert json.loads(call(base + "/api/library")[2])["artists"] == ["Chan"]
     assert json.loads(call(base + "/api/follow", {"name": "Chan", "on": False})[2]) == {"artists": []}
     assert call(base + "/api/follow", {"name": " "})[0] == 400
+
+
+def test_youtube_sign_in(srv, tmp_path):
+    from sonosyt.adapters import youtube_account
+
+    base, env, _ = srv
+    good = "\n".join([
+        "# Netscape HTTP Cookie File",
+        ".youtube.com\tTRUE\t/\tTRUE\t1999999999\tSAPISID\tabc",
+        ".youtube.com\tTRUE\t/\tTRUE\t1999999999\tPREF\tf1=1",
+        ".bank.example\tTRUE\t/\tTRUE\t1999999999\tsession\tsecret",
+    ])
+    assert json.loads(call(base + "/api/youtube")[2]) == {"connected": False}
+    assert json.loads(call(base + "/api/youtube/lists")[2]) == []
+    status, _, body = call(base + "/api/youtube/connect", {"cookies": "nothing useful"})
+    assert status == 400 and "keine YouTube-Anmeldung" in json.loads(body)["error"]
+    status, _, body = call(base + "/api/youtube/connect", {"cookies": good})
+    assert status == 200 and json.loads(body) == {"connected": True, "cookies": 2}
+    saved = env.app.account.account.path
+    assert "bank.example" not in saved.read_text() and (saved.stat().st_mode & 0o077) == 0
+    # every yt-dlp run gets its own copy of the sign-in
+    args = youtube_account.cookie_args()
+    assert args[0] == "--cookies" and args[1] != str(saved) and "SAPISID" in open(args[1]).read()
+    env.app.account.account.playlists = lambda: [{"id": "PLmine", "title": "Sport", "count": 3}]
+    lists = json.loads(call(base + "/api/youtube/lists")[2])
+    assert [l["title"] for l in lists] == ["Mag ich", "Später ansehen", "Sport"]
+    assert lists[2]["url"] == "https://www.youtube.com/playlist?list=PLmine"
+    assert json.loads(call(base + "/api/youtube/disconnect", {})[2]) == {"connected": False}
+    assert not saved.exists() and youtube_account.cookie_args() == []

@@ -119,6 +119,15 @@ class ChartSource(Protocol):
     def top_songs(self, country: str, limit: int) -> list[dict]: ...
 
 
+class YouTubeAccount(Protocol):
+    """An optional YouTube sign-in. save() raises ValueError for a file without one."""
+
+    def connected(self) -> bool: ...
+    def save(self, text: str) -> int: ...
+    def clear(self) -> None: ...
+    def playlists(self) -> list[dict]: ...  # [{"id", "title", "count"}]
+
+
 class LyricsSource(Protocol):
     """A lyrics database. Returns candidate entries; may raise on network trouble."""
 

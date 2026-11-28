@@ -13,6 +13,7 @@ from pathlib import Path
 from . import __version__
 from .application.alarms import AlarmService
 from .application.app import Application
+from .application.account import AccountService
 from .application.artists import ArtistService
 from .application.background import AutoplayService, Monitor
 from .application.charts import ChartService
@@ -48,6 +49,7 @@ def build(
     chart_source=None,
     charts_country: str = "de",
     normalize: bool = True,
+    youtube_account=None,
 ) -> Application:
     cache_dir = Path(cache_dir)
     if speakers is None:
@@ -95,6 +97,12 @@ def build(
 
         video_feed = YouTubeVideoFeed()
 
+    if youtube_account is None:
+        from .adapters.youtube_account import YouTubeAccount
+
+        cache_dir.mkdir(parents=True, exist_ok=True)
+        youtube_account = YouTubeAccount(cache_dir / "youtube-cookies.txt")
+
     if chart_source is None:
         from .adapters.apple_charts import AppleCharts
 
@@ -122,6 +130,7 @@ def build(
         system=SystemService(__version__, speakers, converter, network, tools, playback, streaming),
         charts=ChartService(chart_source, tracks, charts_country),
         artists=ArtistService(tracks, library),
+        account=AccountService(youtube_account),
     )
 
 

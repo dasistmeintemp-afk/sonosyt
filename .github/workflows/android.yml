@@ -24,6 +24,24 @@ jobs:
           distribution: temurin
           java-version: "17"
 
+      # Optional: a private signing key (repository secrets KEYSTORE_BASE64,
+      # KEYSTORE_PASSWORD, KEYSTORE_ALIAS). Without them the key in the repo is used.
+      - name: Private signing key
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEYSTORE_ALIAS: ${{ secrets.KEYSTORE_ALIAS }}
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.keystore"
+            {
+              echo "SIGNING_KEYSTORE=$RUNNER_TEMP/release.keystore"
+              echo "SIGNING_PASSWORD=$KEYSTORE_PASSWORD"
+              echo "SIGNING_ALIAS=${KEYSTORE_ALIAS:-sonosyt}"
+            } >> "$GITHUB_ENV"
+            echo "Signing with the private key."
+          fi
+
       - name: Build APK
         working-directory: android
         run: ./gradlew --no-daemon assembleRelease

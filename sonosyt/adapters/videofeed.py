@@ -24,7 +24,9 @@ from dataclasses import dataclass
 
 from ..application.ports import VideoPiece
 from ..domain.errors import MediaError
+from ..domain.playback import youtube_problem
 from ..domain.track import watch_url
+from .youtube_account import cookie_args
 
 # Widely playable H.264 up to 720p first; anything plain-HTTP after that.
 FORMAT = ("bv*[height<=720][vcodec^=avc1][protocol=https]/bv*[height<=720][protocol=https]"
@@ -43,7 +45,7 @@ class Source:
 
 def resolve(video_id: str) -> Source:
     """Ask yt-dlp for the address of a video-only stream of ``video_id``."""
-    cmd = [sys.executable, "-m", "yt_dlp", "--dump-json", "--no-playlist", "--no-warnings",
+    cmd = [sys.executable, "-m", "yt_dlp", *cookie_args(), "--dump-json", "--no-playlist", "--no-warnings",
            "-f", FORMAT, "--", watch_url(video_id)]
     try:
         proc = subprocess.run(cmd, capture_output=True, text=True, timeout=60)
@@ -51,7 +53,7 @@ def resolve(video_id: str) -> Source:
         raise MediaError("YouTube antwortet nicht (Zeitüberschreitung).") from exc
     if proc.returncode != 0:
         lines = (proc.stderr or "").strip().splitlines()
-        raise MediaError(lines[-1] if lines else "yt-dlp ist fehlgeschlagen.")
+        raise MediaError(youtube_problem(lines[-1]) if lines else "yt-dlp ist fehlgeschlagen.")
     try:
         info = json.loads(proc.stdout)
     except ValueError as exc:

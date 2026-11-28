@@ -16,13 +16,15 @@ android {
     }
 
     signingConfigs {
-        // Fixed key checked into the repo: every build has the same signature,
-        // so updates install without uninstalling first. Sideloading only.
+        // A private key from the CI secrets when there is one (SIGNING_KEYSTORE ...);
+        // otherwise the fixed key checked into the repo. Either way every build has
+        // the same signature, so updates install without uninstalling first.
         shared {
-            storeFile rootProject.file('sonosyt.keystore')
-            storePassword 'sonosyt'
-            keyAlias 'sonosyt'
-            keyPassword 'sonosyt'
+            def privateKey = System.getenv('SIGNING_KEYSTORE')
+            storeFile privateKey ? file(privateKey) : rootProject.file('sonosyt.keystore')
+            storePassword System.getenv('SIGNING_PASSWORD') ?: 'sonosyt'
+            keyAlias System.getenv('SIGNING_ALIAS') ?: 'sonosyt'
+            keyPassword System.getenv('SIGNING_PASSWORD') ?: 'sonosyt'
         }
     }
 

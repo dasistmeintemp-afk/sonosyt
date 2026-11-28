@@ -19,6 +19,7 @@ from pathlib import Path
 from typing import Callable, Iterator
 
 from ..domain.track import VIDEO_ID_RE, watch_url
+from .youtube_account import cookie_args
 
 log = logging.getLogger(__name__)
 
@@ -26,7 +27,7 @@ log = logging.getLogger(__name__)
 def ytdlp_source_cmd(video_id: str) -> list[str]:
     """Command that writes the best audio stream of a video to stdout."""
     return [
-        sys.executable, "-m", "yt_dlp",
+        sys.executable, "-m", "yt_dlp", *cookie_args(),
         "--quiet", "--no-warnings", "--no-playlist",
         "--socket-timeout", "30",  # a stalled download fails instead of hanging forever
         "-f", "bestaudio/best",
@@ -38,7 +39,7 @@ def ytdlp_source_cmd(video_id: str) -> list[str]:
 def ytdlp_live_url_cmd(video_id: str) -> list[str]:
     """Command that prints the stream (HLS) URL of a running livestream."""
     return [
-        sys.executable, "-m", "yt_dlp",
+        sys.executable, "-m", "yt_dlp", *cookie_args(),
         "--quiet", "--no-warnings", "--no-playlist",
         "--socket-timeout", "30",
         # Livestreams have no audio-only variant; a small picture is enough.

@@ -21,12 +21,26 @@ def likely_picks(found: list[Track], count: int = 3) -> list[str]:
     return [t.id for t in found if not t.live and t.duration and t.duration <= PREFETCH_MAX][:count]
 
 
+SIGN_IN_NEEDED = re.compile(r"sign in to confirm|not a bot|login required|use --cookies|cookies for the authentication|"
+                            r"confirm your age|age-restricted|members-only|private video", re.I)
+
+
+def youtube_problem(line: str) -> str:
+    """A yt-dlp error, with what to do when YouTube wants a signed-in account."""
+    if SIGN_IN_NEEDED.search(line or ""):
+        return ("YouTube verlangt dafür eine Anmeldung. In den Einstellungen unter „YouTube-Konto“ "
+                "lässt sich eine hinterlegen.")
+    return line
+
+
 def playback_error(detail: str) -> str:
     """One readable line from the converter's error output."""
     lines = [line.strip() for line in (detail or "").splitlines() if line.strip()]
     errors = [line for line in lines if line.startswith("ERROR:")]
     line = (errors or lines or ["unbekannter Fehler"])[0]
     line = re.sub(r"^ERROR:\s*(\[[^\]]+\]\s*)?([A-Za-z0-9_-]{11}:\s*)?", "", line)
+    if SIGN_IN_NEEDED.search(line):
+        return youtube_problem(line)
     return f"Dieses Video lässt sich nicht abspielen: {line[:200]}"
 
 

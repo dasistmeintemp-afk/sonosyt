@@ -99,6 +99,14 @@
                  color: var(--muted); margin-top: 2px; white-space: nowrap; overflow: hidden;
                  text-overflow: ellipsis; }
   .label .tools { display: flex; gap: 8px; }
+  .yt-intro { margin: 0 0 12px; color: var(--muted); line-height: 1.5; }
+  .yt-steps { margin: 0 0 14px; padding-left: 20px; line-height: 1.5; }
+  .yt-steps li { margin-bottom: 6px; }
+  #ytFile { margin-bottom: 10px; max-width: 100%; color: var(--muted); }
+  #ytText { width: 100%; resize: vertical; font: .8125rem/1.4 ui-monospace, monospace; }
+  .yt-ok { display: flex; align-items: center; gap: 10px; font-weight: 650; margin: 4px 0 12px; }
+  .yt-ok svg { width: 24px; height: 24px; color: var(--accent); flex: none; }
+  .yt-row .avatar { border-radius: 12px; }
   #musicOnly[aria-pressed="false"] { opacity: .7; }
   #followArtist[aria-pressed="true"] { background: var(--text); color: var(--bg); }
   .player.expanded #nowSub { cursor: pointer; text-decoration: underline; text-decoration-color: transparent;
@@ -807,6 +815,7 @@
       <button class="pill" data-lib="favorites">Favoriten</button>
       <button class="pill" data-lib="history">Verlauf</button>
       <button class="pill" data-lib="artists">Künstler</button>
+      <button class="pill" data-lib="youtube" id="libYoutube" hidden>YouTube</button>
     </div>
     <div id="libList"></div>
     <div class="hint" id="libEmpty" hidden></div>
@@ -994,6 +1003,10 @@
     <button class="menu-item" id="setClearCache"><svg><use href="#i-note"/></svg>
       <span>Zwischenspeicher leeren<small id="cacheInfo">&nbsp;</small></span></button>
 
+    <div class="label">YouTube</div>
+    <button class="menu-item" id="openYt"><svg><use href="#i-open"/></svg>
+      <span>YouTube-Konto<small id="ytState">Optional: eigene Playlists, „Mag ich“, weniger Bot-Prüfungen</small></span></button>
+
     <div class="label">Verbindung</div>
     <button class="menu-item" id="runDiagnose"><svg><use href="#i-radio"/></svg>
       <span>Verbindung prüfen<small>Testet YouTube, Lautsprecher und den Rückweg zum Server</small></span></button>
@@ -1041,6 +1054,35 @@
       <button class="pill primary" id="alSave">Speichern</button>
       <button class="pill" id="alTest">Jetzt testen</button>
       <button class="pill" id="alDelete">Löschen</button>
+    </div>
+  </div>
+</div>
+
+<div class="sheet" id="ytSheet" role="dialog" aria-label="YouTube-Konto" hidden>
+  <header>
+    <h2>YouTube-Konto</h2>
+    <button class="icon-btn" data-close aria-label="Schließen"><svg><use href="#i-close"/></svg></button>
+  </header>
+  <div class="body">
+    <p class="yt-intro">Optional. Mit einer Anmeldung siehst du in der Bibliothek deine YouTube-Playlists,
+      „Mag ich“ und „Später ansehen“, altersbeschränkte Videos spielen, und YouTube fragt seltener
+      „Bist du ein Bot?“.</p>
+    <div id="ytConnected" hidden>
+      <p class="yt-ok"><svg><use href="#i-check"/></svg>Verbunden. Die Anmeldung liegt nur auf deinem Server.</p>
+      <div class="editor-actions"><button class="pill" id="ytDisconnect">Trennen</button></div>
+    </div>
+    <div id="ytSetup">
+      <ol class="yt-steps">
+        <li>Am Computer in Chrome oder Firefox die Erweiterung <b>„Get cookies.txt LOCALLY“</b> installieren.</li>
+        <li>Auf youtube.com anmelden – am besten mit einem Zweitkonto statt deinem Haupt-Google-Konto.</li>
+        <li>Auf youtube.com die Erweiterung öffnen und <b>„Export“</b> wählen.</li>
+        <li>Die Datei hier auswählen (diese Seite am Computer unter der Adresse deines Servers öffnen)
+          oder ihren Inhalt einfügen.</li>
+      </ol>
+      <input type="file" id="ytFile" accept=".txt,text/plain" aria-label="cookies.txt auswählen">
+      <textarea class="text-input" id="ytText" rows="4" placeholder="… oder Inhalt von cookies.txt einfügen" aria-label="Inhalt von cookies.txt"></textarea>
+      <p class="days-hint">Gespeichert werden nur die Einträge für youtube.com und google.com.</p>
+      <div class="editor-actions"><button class="pill primary" id="ytSave">Verbinden</button></div>
     </div>
   </div>
 </div>
@@ -1303,7 +1345,7 @@ document.querySelectorAll('#tabs [data-tab]').forEach((b) => { b.onclick = () =>
 // ---- navigation: the back button closes sheets and leaves result lists --------
 
 const here = () => (history.state && history.state.kind) || 'home';
-const SHEETS = ['sheet', 'roomSheet', 'menuSheet', 'settingsSheet', 'lyricsSheet', 'alarmSheet', 'presetSheet'];
+const SHEETS = ['sheet', 'roomSheet', 'menuSheet', 'settingsSheet', 'lyricsSheet', 'alarmSheet', 'presetSheet', 'ytSheet'];
 
 function hideSheets() {
   SHEETS.forEach((id) => { $(id).hidden = true; });
@@ -1677,6 +1719,77 @@ function renderNewSongs() {
   markCurrent();
 }
 
+// ---- optional YouTube sign-in ------------------------------------------------------------
+
+let ytConnected = false, ytLists = [], ytListsError = '';
+async function loadYoutube() {
+  try { ytConnected = (await api('/api/youtube')).connected; } catch (e) { return; }
+  $('ytState').textContent = ytConnected ? 'Verbunden – deine Listen stehen in der Bibliothek'
+    : 'Optional: eigene Playlists, „Mag ich“, weniger Bot-Prüfungen';
+  $('libYoutube').hidden = !ytConnected;
+  if (!ytConnected && libFilter === 'youtube') { libFilter = 'playlists'; renderLibrary(); }
+}
+
+async function loadYoutubeLists() {
+  ytListsError = '';
+  try { ytLists = await api('/api/youtube/lists'); }
+  catch (e) { ytLists = []; ytListsError = e.message; }
+  if (libFilter === 'youtube') renderLibrary();
+}
+
+async function openYoutubeList(l) {
+  const seq = ++searchSeq;
+  showTabContent(false);
+  $('resultsBox').hidden = true;
+  loading(true);
+  window.scrollTo(0, 0);
+  let found;
+  try { found = await api('/api/search?limit=30&q=' + encodeURIComponent(l.url)); }
+  catch (e) {
+    if (seq !== searchSeq) return;
+    loading(false); $('resultsBox').hidden = false;
+    return toast(e.message, true);
+  }
+  if (seq !== searchSeq) return;
+  view = {kind: 'search', term: l.url, more: true};
+  results = found;
+  showResults(l.title, found.length > 0);
+  if (!found.length) toast('Diese Liste ist leer.');
+}
+
+function paintYoutubeSheet() {
+  $('ytConnected').hidden = !ytConnected;
+  $('ytSetup').hidden = ytConnected;
+  $('ytText').value = '';
+  $('ytFile').value = '';
+}
+$('openYt').onclick = () => { paintYoutubeSheet(); openSheet('ytSheet'); };
+$('ytFile').onchange = async () => {
+  const file = $('ytFile').files[0];
+  if (file) $('ytText').value = await file.text();
+};
+$('ytSave').onclick = async () => {
+  const text = $('ytText').value.trim();
+  if (!text) return toast('Bitte cookies.txt auswählen oder einfügen.', true);
+  $('ytSave').disabled = true;
+  try {
+    await api('/api/youtube/connect', {cookies: text});
+    $('ytText').value = '';
+    await loadYoutube();
+    closeSheet();
+    toast('YouTube-Konto verbunden');
+    loadYoutubeLists();
+  } catch (e) { toast(e.message, true); }
+  $('ytSave').disabled = false;
+};
+$('ytDisconnect').onclick = async () => {
+  try { await api('/api/youtube/disconnect', {}); } catch (e) { return toast(e.message, true); }
+  ytLists = [];
+  await loadYoutube();
+  paintYoutubeSheet();
+  toast('YouTube-Konto getrennt');
+};
+
 function renderHome() {
   $('greeting').textContent = greeting();
   const seen = new Set();
@@ -1723,7 +1836,21 @@ function renderLibrary() {
     b.setAttribute('aria-pressed', b.dataset.lib === libFilter);
   });
   let nodes = [], empty = '';
-  if (libFilter === 'artists') {
+  if (libFilter === 'youtube') {
+    const list = el('div', 'artist-list');
+    list.append(...ytLists.map((l) => {
+      const b = el('button', 'artist-row yt-row');
+      const avatar = el('span', 'avatar');
+      avatar.append(icon(l.id === 'LL' ? 'star' : l.id === 'WL' ? 'history' : 'queue'));
+      const label = el('span', '', l.title);
+      if (l.count) label.append(el('small', '', ` · ${l.count} Titel`));
+      b.append(avatar, label);
+      b.onclick = () => openYoutubeList(l);
+      return b;
+    }));
+    if (ytLists.length) nodes = [list];
+    empty = ytListsError || 'Lädt deine YouTube-Listen …';
+  } else if (libFilter === 'artists') {
     const list = el('div', 'artist-list');
     list.append(...(library.artists || []).map((name) => {
       const b = el('button', 'artist-row');
@@ -1753,7 +1880,11 @@ function renderLibrary() {
   $('libEmpty').hidden = nodes.length > 0;
 }
 document.querySelectorAll('#libFilters [data-lib]').forEach((b) => {
-  b.onclick = () => { libFilter = b.dataset.lib; store('libFilter', libFilter); renderLibrary(); markCurrent(); };
+  b.onclick = () => {
+    libFilter = b.dataset.lib; store('libFilter', libFilter);
+    if (libFilter === 'youtube') loadYoutubeLists();
+    renderLibrary(); markCurrent();
+  };
 });
 
 function mosaicFor(p) {
@@ -3613,6 +3744,7 @@ markTab('home');
 renderHome();
 loadLibrary();
 loadPresets();
+loadYoutube().then(() => { if (ytConnected && libFilter === 'youtube') loadYoutubeLists(); });
 checkAppUpdate();
 setInterval(refreshStatus, 3000);
 setInterval(() => { if (status && status.state === 'PLAYING' && !document.hidden) paint(); }, 1000);

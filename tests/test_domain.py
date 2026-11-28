@@ -32,7 +32,9 @@ def test_what_a_search_plays_and_converts_ahead():
 
 def test_playback_error_is_one_readable_line():
     detail = "WARNING: x\nERROR: [youtube] abcdefghijk: Sign in to confirm your age\nmore"
-    assert playback_error(detail) == "Dieses Video lässt sich nicht abspielen: Sign in to confirm your age"
+    assert "YouTube-Konto" in playback_error(detail)   # says what helps
+    assert playback_error("ERROR: [youtube] abcdefghijk: Video unavailable") == \
+        "Dieses Video lässt sich nicht abspielen: Video unavailable"
 
 
 @pytest.mark.parametrize("status, expected", [

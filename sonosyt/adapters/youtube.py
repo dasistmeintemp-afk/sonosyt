@@ -13,7 +13,9 @@ import urllib.parse
 import urllib.request
 
 from ..domain.errors import MediaError
+from ..domain.playback import youtube_problem
 from ..domain.track import VIDEO_ID_RE, Track, watch_id, watch_url
+from .youtube_account import cookie_args
 
 def _track_from_info(info: dict) -> Track | None:
     video_id = info.get("id") or ""
@@ -37,7 +39,7 @@ def _extract(target: str, playlist: bool = False) -> dict:
     while the server runs is picked up by the very next request.
     """
     cmd = [
-        sys.executable, "-m", "yt_dlp",
+        sys.executable, "-m", "yt_dlp", *cookie_args(),
         "--dump-single-json", "--flat-playlist", "--no-warnings", "--skip-download",
         # A watch URL that also carries &list=... normally means "this video".
         "--yes-playlist" if playlist else "--no-playlist",
@@ -49,7 +51,7 @@ def _extract(target: str, playlist: bool = False) -> dict:
         raise MediaError("YouTube antwortet nicht (Zeitüberschreitung).") from exc
     if proc.returncode != 0:
         message = (proc.stderr or "").strip().splitlines()
-        raise MediaError(message[-1] if message else "yt-dlp ist fehlgeschlagen.")
+        raise MediaError(youtube_problem(message[-1]) if message else "yt-dlp ist fehlgeschlagen.")
     try:
         return json.loads(proc.stdout) or {}
     except ValueError as exc:

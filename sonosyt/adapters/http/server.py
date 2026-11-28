@@ -18,7 +18,7 @@ from urllib.parse import parse_qs, urlsplit
 
 from ... import __version__
 from ...application.app import Application
-from ...domain.errors import MediaError, SpeakerError
+from ...domain.errors import MediaError, SpeakerError, UserError
 
 log = logging.getLogger(__name__)
 
@@ -26,6 +26,7 @@ THUMB_RE = re.compile(r"^/thumb/([A-Za-z0-9_-]{11})\.jpg$")
 STREAM_RE = re.compile(r"^/(stream|live)/([A-Za-z0-9_-]{11})\.mp3$")
 VIDEO_RE = re.compile(r"^/video/([A-Za-z0-9_-]{11})\.mp4$")
 MAX_BODY = 64 * 1024
+BIG_BODIES = {"/api/youtube/connect": 1024 * 1024}   # a cookies.txt export
 
 # Host names a browser may use for this server. Anything else is refused, so a
 # website that points its own domain at the server's address ("DNS rebinding")
@@ -74,6 +75,8 @@ def get_routes(app: Application) -> dict:
         "/api/presets": lambda q: app.presets.list(),
         "/api/system": lambda q: app.rooms.overview(),
         "/api/charts": lambda q: app.charts.get(),
+        "/api/youtube": lambda q: app.account.status(),
+        "/api/youtube/lists": lambda q: app.account.lists(),
         "/api/lyrics": lambda q: app.lyrics.get(app.tracks.track(_q(q, "id"))),
         "/api/info": lambda q: app.system.info(),
         "/api/update": lambda q: app.system.check_update(),
@@ -117,6 +120,8 @@ def post_routes(app: Application) -> dict:
         "/api/play": play,
         "/api/presets": presets,
         "/api/pauseall": lambda b: app.rooms.pause_all(),
+        "/api/youtube/connect": lambda b: app.account.connect(b.get("cookies")),
+        "/api/youtube/disconnect": lambda b: app.account.disconnect(),
         "/api/radio": lambda b: app.playback.radio(str(b["speaker"]), b["id"]),
         "/api/follow": lambda b: app.artists.follow(str(b["name"]), bool(b.get("on", True))),
         "/api/control": control,
@@ -160,7 +165,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def _body(self) -> dict:
         length = int(self.headers.get("Content-Length") or 0)
-        if length > MAX_BODY:
+        if length > BIG_BODIES.get(urlsplit(self.path).path, MAX_BODY):
             raise ValueError("request body too large")
         data = json.loads(self.rfile.read(length) or b"{}")
         if not isinstance(data, dict):
@@ -171,6 +176,8 @@ class Handler(BaseHTTPRequestHandler):
         """Run a use case, mapping its failures to JSON errors."""
         try:
             self._json(fn())
+        except UserError as exc:
+            self._error(400, str(exc))
         except (ValueError, KeyError, TypeError) as exc:
             self._error(400, f"Ungültige Anfrage: {exc}")
         except SpeakerError as exc:
