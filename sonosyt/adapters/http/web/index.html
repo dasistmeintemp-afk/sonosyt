@@ -506,6 +506,17 @@
   /* ===== lyrics =========================================================================== */
   #lyricsSheet { height: 86vh; }
   #lyricsBody { padding: 4px 22px 40vh; }
+  #npChapter { grid-column: 1 / -1; display: flex; align-items: center; gap: 8px; margin-top: 10px; min-width: 0;
+               padding: 7px 12px; border-radius: 12px; font-size: .875rem; font-weight: 600; text-align: left;
+               background: color-mix(in srgb, var(--text) 9%, transparent); justify-self: start; max-width: 100%; }
+  #npChapter[hidden] { display: none; }
+  #npChapter svg { width: 18px; height: 18px; flex: none; opacity: .8; }
+  #npChapter span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .chapter-list { list-style: none; margin: 0; padding: 0 0 24px; }
+  .chapter-list button { display: flex; align-items: baseline; gap: 14px; width: 100%; padding: 12px 4px;
+                         text-align: left; border-bottom: 1px solid var(--line); }
+  .chapter-list time { flex: none; width: 58px; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .chapter-list .now { color: var(--accent); font-weight: 750; }
   .lyric { display: block; width: 100%; text-align: left; font-size: 1.375rem; font-weight: 750;
            letter-spacing: -.01em; line-height: 1.35; padding: 6px 0; color: var(--muted);
            opacity: .55; transition: color .25s, opacity .25s, transform .25s var(--ease); }
@@ -874,6 +885,7 @@
       <div class="meta" id="nowMeta">
         <div class="title" id="nowTitle">Nichts in Wiedergabe</div>
         <div class="sub" id="nowSub">&nbsp;</div>
+        <button class="np-only" id="npChapter" hidden aria-label="Kapitel anzeigen"><svg><use href="#i-queue"/></svg><span id="npChapterText"></span></button>
         <button class="np-only icon-btn" id="npStar" aria-pressed="false" aria-label="Als Favorit merken"><svg><use id="npStarIcon" href="#i-star-o"/></svg></button>
       </div>
       <div class="transport">
@@ -971,6 +983,9 @@
     <div class="set"><span>Video in der Vollbild-Ansicht
         <small>Läuft stumm mit, der Ton kommt aus den Lautsprechern</small></span>
       <button class="switch" data-toggle="video" role="switch" aria-label="Video in der Vollbild-Ansicht"></button></div>
+    <div class="set"><span>„Weiter“ springt zwischen Kapiteln
+        <small>Bei langen Videos mit Kapiteln, z. B. DJ-Sets – auch am Sperrbildschirm</small></span>
+      <button class="switch" data-toggle="chapterSkip" role="switch" aria-label="Weiter springt zwischen Kapiteln"></button></div>
     <div class="set"><span>Video-Versatz
         <small>Falls Bild und Ton nicht zusammenpassen</small></span>
       <div class="stepper">
@@ -1019,6 +1034,14 @@
     <a class="menu-item" id="setServer" href="sonosyt://settings" hidden><svg><use href="#i-gear"/></svg><span>Server-Adresse ändern</span></a>
     <div class="about" id="about"></div>
   </div>
+</div>
+
+<div class="sheet" id="chapterSheet" role="dialog" aria-label="Kapitel" hidden>
+  <header>
+    <h2>Kapitel</h2>
+    <button class="icon-btn" data-close aria-label="Schließen"><svg><use href="#i-close"/></svg></button>
+  </header>
+  <div class="body"><ul class="chapter-list" id="chapterList"></ul></div>
 </div>
 
 <div class="sheet" id="lyricsSheet" role="dialog" aria-label="Songtext" hidden>
@@ -1177,7 +1200,7 @@ function store(key, value) {
 // ---- settings (kept on this device) -----------------------------------------------------
 
 const DEFAULTS = {theme: 'dark', accent: 'orange', video: true, videoOffset: 0, tap: 'now',
-                  volStep: 2, haptics: true};
+                  volStep: 2, haptics: true, chapterSkip: true};
 const ACCENTS = {   // [on light, on dark]
   orange: ['#c2410c', '#f97316'], blue: ['#1d4ed8', '#60a5fa'], green: ['#15803d', '#4ade80'],
   violet: ['#6d28d9', '#a78bfa'], pink: ['#be185d', '#f472b6'],
@@ -1345,7 +1368,7 @@ document.querySelectorAll('#tabs [data-tab]').forEach((b) => { b.onclick = () =>
 // ---- navigation: the back button closes sheets and leaves result lists --------
 
 const here = () => (history.state && history.state.kind) || 'home';
-const SHEETS = ['sheet', 'roomSheet', 'menuSheet', 'settingsSheet', 'lyricsSheet', 'alarmSheet', 'presetSheet', 'ytSheet'];
+const SHEETS = ['sheet', 'roomSheet', 'menuSheet', 'settingsSheet', 'lyricsSheet', 'alarmSheet', 'presetSheet', 'ytSheet', 'chapterSheet'];
 
 function hideSheets() {
   SHEETS.forEach((id) => { $(id).hidden = true; });
@@ -2353,10 +2376,69 @@ async function play(ids, mode, row) {
 async function control(action, value, to) {
   if (!speaker()) return;
   try {
-    await api('/api/control', {speaker: speaker(), action, value, to});
+    const r = await api('/api/control', {speaker: speaker(), action, value, to, chapters: settings.chapterSkip !== false});
+    if (r && r.chapter) {
+      toast(`Kapitel: ${r.chapter}`);
+      if (status) { status.position = r.start; statusAt = Date.now(); paint(); }
+    }
   } catch (e) { toast(e.message, true); }
   setTimeout(refreshStatus, 400);
 }
+
+// ---- chapters of long videos (DJ sets, concerts) -----------------------------------------
+
+var LONG_VIDEO = 20 * 60;   // var: paint() may run before this line
+var chapters = {id: null, list: []};
+async function loadChapters(s) {
+  if (chapters.id === s.video_id) return;
+  chapters = {id: s.video_id, list: []};
+  try {
+    const r = await api(`/api/chapters?id=${encodeURIComponent(s.video_id)}&duration=${s.duration || 0}`);
+    if (chapters.id === s.video_id) { chapters.list = r.chapters; paintChapter(); }
+  } catch (e) { /* no chapters then */ }
+}
+
+function chapterIndex(pos) {
+  let i = -1;
+  chapters.list.forEach((c, n) => { if (c.start <= pos) i = n; });
+  return i;
+}
+
+function paintChapter() {
+  const s = status;
+  const show = !!(s && s.video_id === chapters.id && chapters.list.length);
+  $('npChapter').hidden = !show;
+  if (!show) return;
+  const i = Math.max(0, chapterIndex(livePosition()));
+  $('npChapterText').textContent = `Kapitel ${i + 1}/${chapters.list.length} · ${chapters.list[i].title}`;
+  if (!$('chapterSheet').hidden) renderChapters();
+}
+
+function renderChapters() {
+  const now = chapterIndex(livePosition());
+  $('chapterList').replaceChildren(...chapters.list.map((c, i) => {
+    const li = el('li');
+    const b = el('button', i === now ? 'now' : '');
+    b.append(el('time', '', fmt(c.start)), el('span', '', c.title));
+    b.onclick = () => {
+      buzz();
+      if (status) { status.position = c.start; statusAt = Date.now(); }
+      control('seek', c.start);
+      closeSheet();
+      toast(`Kapitel: ${c.title}`);
+    };
+    li.append(b);
+    return li;
+  }));
+}
+
+$('npChapter').onclick = (e) => {
+  e.stopPropagation();
+  renderChapters();
+  openSheet('chapterSheet');
+  const now = $('chapterList').querySelector('.now');
+  if (now) now.scrollIntoView({block: 'center'});
+};
 
 function isPlaying() {
   return !!status && (status.state === 'PLAYING' || status.state === 'TRANSITIONING');
@@ -2459,6 +2541,8 @@ function paint() {
     : (has && s.live ? 'LIVE' : ' ');
   // mini player: the time left before the artist ("noch 2:31 · Kanal"), so it is never cut off
   if (seekable) $('nowSub').prepend(el('span', 'left', 'noch ' + fmt(Math.max(0, s.duration - livePosition())) + ' · '));
+  if (has && s.video_id && !s.live && s.duration >= LONG_VIDEO) loadChapters(s);
+  paintChapter();
   paintOptions();
   if (!$('settingsSheet').hidden) paintSettings();
   if (!$('lyricsSheet').hidden && has && s.video_id && s.video_id !== lyricsFor) loadLyrics();

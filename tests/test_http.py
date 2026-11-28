@@ -86,6 +86,9 @@ class FakeCatalog:
             Track("ddddddddddd", "Fresh"),
         ]
         self.suggest = lambda q: [q + " live", q + " remix"]
+        self.music_search = lambda q, limit=10: []
+        self.chapters = lambda vid: []
+        self.latest = lambda q, limit=10: []
 
         def no_cover(vid):
             raise MediaError("kein Cover")
@@ -734,3 +737,11 @@ def test_youtube_sign_in(srv, tmp_path):
     assert lists[2]["url"] == "https://www.youtube.com/playlist?list=PLmine"
     assert json.loads(call(base + "/api/youtube/disconnect", {})[2]) == {"connected": False}
     assert not saved.exists() and youtube_account.cookie_args() == []
+
+
+def test_chapters_endpoint(srv):
+    base, env, _ = srv
+    env.catalog.chapters = lambda vid: [{"start": 0, "title": "A"}, {"start": 60, "title": "B"}]
+    body = json.loads(call(base + f"/api/chapters?id={VID}&duration=600")[2])
+    assert body == {"chapters": [{"start": 0, "title": "A"}, {"start": 60, "title": "B"}]}
+    assert call(base + "/api/chapters?id=nope")[0] == 400

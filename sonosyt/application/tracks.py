@@ -3,9 +3,10 @@
 from __future__ import annotations
 
 import threading
+from concurrent.futures import ThreadPoolExecutor
 
 from ..domain.errors import MediaError
-from ..domain.music import artist_songs, by_artist, looks_like_song, music_only
+from ..domain.music import LONG_WANTED, artist_songs, by_artist, looks_like_song, music_only
 from ..domain.playback import likely_picks
 from ..domain.track import VIDEO_ID_RE, Track, watch_id
 from .ports import AudioConverter, LibraryRepository, VideoCatalog
@@ -33,14 +34,34 @@ class TrackCatalog:
         """With ``music``, a search term finds songs only (links are taken as they are)."""
         term = query.strip()
         songs = music and not term.lower().startswith(("http://", "https://")) and not VIDEO_ID_RE.match(term)
-        found = self.catalog.lookup(query, min(30, limit * 2) if songs else limit)
         if songs:
-            found = music_only(found, term)[:limit]
+            found = self._music_search(term, limit)
+        else:
+            found = self.catalog.lookup(query, limit)
         self.remember(found)
         if prefetch:
             # Convert the most likely picks already, so a tap starts at once.
             self.converter.prefetch(likely_picks(found))
         return found
+
+    def _music_search(self, term: str, limit: int) -> list[Track]:
+        """YouTube Music's songs together with YouTube's videos, asked at the same time.
+        Songs first - unless the search is for sets or concerts ("boiler room", "live" ...)."""
+        with ThreadPoolExecutor(2) as pool:
+            songs = pool.submit(self.catalog.music_search, term, limit)
+            videos = pool.submit(self.catalog.lookup, term, min(30, limit * 2))
+            try:
+                song_hits = songs.result()
+            except MediaError:
+                song_hits = []   # YouTube Music unavailable: YouTube alone still answers
+            video_hits = music_only(videos.result(), term)
+        first, second = (video_hits, song_hits) if LONG_WANTED.search(term) else (song_hits, video_hits)
+        seen, merged = set(), []
+        for t in first + second:
+            if t.id not in seen and not t.live:
+                seen.add(t.id)
+                merged.append(t)
+        return merged[:limit]
 
     def track(self, video_id: str) -> Track:
         watch_id(video_id)

@@ -6,6 +6,7 @@ import logging
 import threading
 import time
 
+from ..domain.chapters import LONG_VIDEO
 from ..domain.playback import pick_autoplay, upcoming_video, wants_autoplay
 from ..domain.track import Track
 from .alarms import AlarmService
@@ -47,7 +48,7 @@ class Monitor:
 
     def __init__(self, speakers: SpeakerSystem, converter: AudioConverter, library: LibraryRepository,
                  playback: PlaybackService, autoplay: AutoplayService, alarms: AlarmService,
-                 interval: float = INTERVAL):
+                 interval: float = INTERVAL, chapters=None):
         self.speakers = speakers
         self.converter = converter
         self.library = library
@@ -55,6 +56,7 @@ class Monitor:
         self.autoplay = autoplay
         self.alarms = alarms
         self.interval = interval
+        self.chapters = chapters
         self._next_checked: dict[str, tuple] = {}
 
     def prefetch_next(self, speaker: str, status: dict) -> str | None:
@@ -82,6 +84,9 @@ class Monitor:
                 status = self.speakers.status(speaker)
                 self.playback.remember_position(status)
                 self.prefetch_next(speaker, status)
+                if self.chapters and status.get("video_id") and not status.get("live") \
+                        and (status.get("duration") or 0) >= LONG_VIDEO:
+                    self.chapters.prefetch(status["video_id"], status.get("duration"))
                 if speaker in autoplay:
                     self.autoplay.once(speaker, status)
             except Exception as exc:  # noqa: BLE001 - keep the loop alive

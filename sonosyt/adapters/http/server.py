@@ -75,6 +75,7 @@ def get_routes(app: Application) -> dict:
         "/api/presets": lambda q: app.presets.list(),
         "/api/system": lambda q: app.rooms.overview(),
         "/api/charts": lambda q: app.charts.get(),
+        "/api/chapters": lambda q: {"chapters": app.chapters.get(_q(q, "id"), int(_q(q, "duration", "0") or 0) or None)},
         "/api/youtube": lambda q: app.account.status(),
         "/api/youtube/lists": lambda q: app.account.lists(),
         "/api/lyrics": lambda q: app.lyrics.get(app.tracks.track(_q(q, "id"))),
@@ -92,9 +93,8 @@ def post_routes(app: Application) -> dict:
         return app.playback.play(str(b["speaker"]), b.get("ids"), b.get("query"), mode)
 
     def control(b):
-        app.rooms.control(str(b["speaker"]), b.get("action"), b.get("value"), b.get("to"),
-                          b.get("volume"), bool(b.get("single")))
-        return {"ok": True}
+        return app.rooms.control(str(b["speaker"]), b.get("action"), b.get("value"), b.get("to"),
+                                 b.get("volume"), bool(b.get("single")), b.get("chapters", True) is not False)
 
     def alarms(b):
         op = b.get("op") or "save"

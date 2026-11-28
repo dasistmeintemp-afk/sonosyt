@@ -150,6 +150,15 @@ Danach:
 - **Voreinstellungen** (oben auf „Start"): Musik, Räume und Lautstärke zusammen speichern und mit
   einem Tipp starten – der erste Raum spielt, die anderen werden dazugeschaltet. Lange drücken
   bearbeitet eine Voreinstellung.
+- **Suche über YouTube Music und YouTube:** Beide werden gleichzeitig gefragt. Songs von YouTube
+  Music (der Song selbst, vom Kanal des Künstlers) stehen oben, darunter Musikvideos von YouTube.
+  Sucht man nach Sets oder Konzerten („… boiler room", „… live", „… set"), stehen die langen
+  YouTube-Videos oben.
+- **Kapitel bei langen Videos** (DJ-Sets, Konzerte, Alben): In der großen Wiedergabe-Ansicht steht,
+  welches Kapitel läuft („Kapitel 3/12 · …"); ein Tipp darauf zeigt alle Kapitel zum Anspringen.
+  „Weiter" und „Zurück" springen zwischen den Kapiteln – auch über Sperrbildschirm und
+  Benachrichtigung; nach dem letzten Kapitel geht es zum nächsten Titel. Abschaltbar in den
+  Einstellungen.
 - **Nur Musik:** Die Suche findet Songs und Musikvideos – Podcasts, Reaktionsvideos, Tutorials,
   stundenlange Mixe und Livestreams bleiben draußen (außer man sucht danach, z. B. „… live" oder
   „… karaoke"). Ein Tipp auf „Nur Musik" über den Ergebnissen zeigt wieder alle Videos. Auch

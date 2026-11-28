@@ -44,8 +44,15 @@ def test_artist_page_keeps_their_songs_once():
 
 
 class Catalog:
-    def __init__(self, found, newest=None):
-        self.found, self.newest, self.calls = found, newest or {}, []
+    def __init__(self, found, newest=None, songs=None):
+        self.found, self.newest, self.calls, self.songs = found, newest or {}, [], songs or []
+
+    def music_search(self, query, limit=10):
+        self.calls.append(("music", query))
+        if self.songs == "down":
+            from sonosyt.domain.errors import MediaError
+            raise MediaError("YouTube Music down")
+        return self.songs
 
     def lookup(self, query, limit=10):
         self.calls.append((query, limit))
@@ -85,7 +92,7 @@ def test_music_search_filters_terms_but_not_links():
     catalog = Catalog([T("a", "Song"), T("b", "Song (10 hours)", duration=36000), T("c", "Song reaction")])
     tracks = TrackCatalog(catalog, Converter(), Library())
     assert [t.id[0] for t in tracks.search("song", music=True)] == ["a"]
-    assert catalog.calls[-1] == ("song", 20)   # asks for more, since some are dropped
+    assert ("song", 20) in catalog.calls   # asks for more, since some are dropped
     assert len(tracks.search("https://youtu.be/xyz", music=True)) == 3
     assert len(tracks.search("song")) == 3
 
@@ -121,3 +128,16 @@ def test_artist_page_reports_following():
     assert page["followed"] and page["tracks"][0]["title"] == "Perfect"
     with pytest.raises(ValueError):
         artists.page("  ")
+
+
+def test_music_search_combines_youtube_music_and_youtube():
+    songs = [T("s", "Song", "Artist - Topic"), T("a", "Song")]   # "a" also among the videos
+    videos = [T("a", "Song"), T("v", "Artist - Song (Official Video)", "ArtistVEVO"),
+              T("b", "Boiler Room Berlin: Artist", "Boiler Room", 3900)]
+    tracks = TrackCatalog(Catalog(videos, songs=songs), Converter(), Library())
+    assert [t.id[0] for t in tracks.search("artist", music=True)] == ["s", "a", "v"]   # songs first, once each
+    # a search for sets: YouTube's videos (with the long set) first
+    assert [t.id[0] for t in tracks.search("artist boiler room", music=True)] == ["a", "v", "b", "s"]
+    # YouTube Music unreachable: YouTube alone
+    down = TrackCatalog(Catalog(videos, songs="down"), Converter(), Library())
+    assert [t.id[0] for t in down.search("artist", music=True)] == ["a", "v"]

@@ -26,13 +26,13 @@ def _track_from_info(info: dict) -> Track | None:
     return Track(
         id=video_id,
         title=info.get("title") or video_id,
-        uploader=info.get("channel") or info.get("uploader") or "",
+        uploader=info.get("channel") or info.get("uploader") or ", ".join(info.get("artists") or []),
         duration=int(duration) if duration and not live else None,
         live=live,
     )
 
 
-def _extract(target: str, playlist: bool = False) -> dict:
+def _extract(target: str, playlist: bool = False, items: int | None = None, flat: bool = True) -> dict:
     """Run yt-dlp for metadata only.
 
     As a subprocess rather than an import, so that a yt-dlp upgrade installed
@@ -40,7 +40,8 @@ def _extract(target: str, playlist: bool = False) -> dict:
     """
     cmd = [
         sys.executable, "-m", "yt_dlp", *cookie_args(),
-        "--dump-single-json", "--flat-playlist", "--no-warnings", "--skip-download",
+        "--dump-single-json", *(["--flat-playlist"] if flat else []), "--no-warnings", "--skip-download",
+        *(["--playlist-items", f"1-{int(items)}"] if items else []),
         # A watch URL that also carries &list=... normally means "this video".
         "--yes-playlist" if playlist else "--no-playlist",
         "--", target,
@@ -82,6 +83,21 @@ def lookup(query: str, limit: int = 10) -> list[Track]:
     else:
         target = f"ytsearch{int(limit)}:{query}"
     return _tracks(_extract(target))
+
+
+def music_search(query: str, limit: int = 10) -> list[Track]:
+    """Songs as YouTube Music finds them: the song itself, from the artist's channel."""
+    query = query.strip()
+    if not query:
+        return []
+    url = "https://music.youtube.com/search?" + urllib.parse.urlencode({"q": query}) + "#songs"
+    return [t for t in _tracks(_extract(url, playlist=True, items=limit)) if not t.live][:limit]
+
+
+def chapters(video_id: str) -> list[dict]:
+    """The video's chapters as yt-dlp reports them (YouTube's own or from the description)."""
+    info = _extract(watch_url(watch_id(video_id)), flat=False)
+    return [{"start": c.get("start_time"), "title": c.get("title")} for c in info.get("chapters") or []]
 
 
 def latest(query: str, limit: int = 10) -> list[Track]:
@@ -167,6 +183,12 @@ class YtDlpCatalog:
 
     def latest(self, query: str, limit: int = 10) -> list[Track]:
         return self._healing(latest, query, limit)
+
+    def music_search(self, query: str, limit: int = 10) -> list[Track]:
+        return self._healing(music_search, query, limit)
+
+    def chapters(self, video_id: str) -> list[dict]:
+        return self._healing(chapters, video_id)
 
     def suggest(self, query: str) -> list[str]:
         return suggest(query)

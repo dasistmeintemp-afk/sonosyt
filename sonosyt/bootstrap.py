@@ -16,6 +16,7 @@ from .application.app import Application
 from .application.account import AccountService
 from .application.artists import ArtistService
 from .application.background import AutoplayService, Monitor
+from .application.chapters import ChapterService
 from .application.charts import ChartService
 from .application.library import LibraryService
 from .application.lyrics import LyricsService
@@ -111,7 +112,8 @@ def build(
     tracks = TrackCatalog(catalog, converter, library)
     playback = PlaybackService(speakers, converter, tracks, library, network,
                                port=port, public_url=public_url, prefetch_wait=prefetch_wait)
-    rooms = RoomService(speakers, playback)
+    chapters = ChapterService(catalog)
+    rooms = RoomService(speakers, playback, chapters)
     sources = SourcePlayer(library, speakers, playback)
     alarms = AlarmService(library, speakers, playback, rooms, sources)
     autoplay = AutoplayService(speakers, tracks, library, playback)
@@ -125,12 +127,13 @@ def build(
         presets=PresetService(library, speakers, rooms, sources),
         lyrics=LyricsService(lyrics_source),
         autoplay=autoplay,
-        monitor=Monitor(speakers, converter, library, playback, autoplay, alarms),
+        monitor=Monitor(speakers, converter, library, playback, autoplay, alarms, chapters=chapters),
         streaming=streaming,
         system=SystemService(__version__, speakers, converter, network, tools, playback, streaming),
         charts=ChartService(chart_source, tracks, charts_country),
         artists=ArtistService(tracks, library),
         account=AccountService(youtube_account),
+        chapters=chapters,
     )
 
 

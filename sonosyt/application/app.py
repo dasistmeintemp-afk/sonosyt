@@ -7,6 +7,7 @@ from dataclasses import dataclass
 from .alarms import AlarmService
 from .account import AccountService
 from .artists import ArtistService
+from .chapters import ChapterService
 from .background import AutoplayService, Monitor
 from .charts import ChartService
 from .library import LibraryService
@@ -34,3 +35,4 @@ class Application:
     charts: ChartService
     artists: ArtistService
     account: AccountService
+    chapters: ChapterService
