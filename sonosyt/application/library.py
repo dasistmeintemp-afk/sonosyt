@@ -17,7 +17,18 @@ class LibraryService:
         self.rooms = rooms
 
     def snapshot(self) -> dict:
-        return self.repository.snapshot()
+        return {**self.repository.snapshot(), "continue": self.continue_listening()}
+
+    def continue_listening(self, limit: int = 10) -> list[dict]:
+        """Long videos (sets, concerts) begun but not finished, the latest first."""
+        out = []
+        for video_id, seconds in reversed(list(self.repository.positions().items())):
+            track = self.tracks.known(video_id)
+            if track and track.duration and 30 < seconds < track.duration - 60:
+                out.append({**track.to_dict(), "position": seconds})
+            if len(out) >= limit:
+                break
+        return out
 
     def set_favorite(self, video_id: str, on: bool = True) -> dict:
         self.repository.set_favorite(self.tracks.track(watch_id(str(video_id))), bool(on))

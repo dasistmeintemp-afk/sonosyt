@@ -63,6 +63,11 @@ class TrackCatalog:
                 merged.append(t)
         return merged[:limit]
 
+    def known(self, video_id: str) -> Track | None:
+        """A video seen before, without asking YouTube."""
+        with self._lock:
+            return self._known.get(video_id)
+
     def track(self, video_id: str) -> Track:
         watch_id(video_id)
         with self._lock:

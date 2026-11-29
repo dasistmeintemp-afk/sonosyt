@@ -745,3 +745,41 @@ def test_chapters_endpoint(srv):
     body = json.loads(call(base + f"/api/chapters?id={VID}&duration=600")[2])
     assert body == {"chapters": [{"start": 0, "title": "A"}, {"start": 60, "title": "B"}]}
     assert call(base + "/api/chapters?id=nope")[0] == 400
+
+
+def test_continue_listening_in_the_library(srv):
+    base, env, _ = srv
+    app = env.app
+    long_set = Track("lllllllll22", "Boiler Room Set", "Boiler Room", 3600)
+    done = Track("lllllllll33", "Finished Set", "Boiler Room", 3600)
+    app.tracks.remember([long_set, done])
+    app.library.repository.set_position("lllllllll33", 3590)   # practically over: not offered
+    app.library.repository.set_position("lllllllll22", 1500)
+    app.library.repository.set_position("unknown0000", 900)    # never seen: not offered
+    items = json.loads(call(base + "/api/library")[2])["continue"]
+    assert [(i["id"], i["position"]) for i in items] == [("lllllllll22", 1500)]
+
+
+def test_long_video_not_converted_yet_resumes_once_ready(srv):
+    import threading as th
+
+    base, env, sonos = srv
+    app = env.app
+    app.tracks.remember([Track("lllllllll44", "Long Set", "DJ", 3600)])
+    app.library.repository.set_position("lllllllll44", 1800)
+    ready = th.Event()
+    Job = type("Job", (), {"error": None, "done": ready})
+
+    app.playback.converter = type("C", (), {"cached": lambda self, v: None, "ensure": lambda self, v: Job(),
+                                            "prefetch": lambda self, ids: None})()
+    app.playback.prefetch_wait = 0
+    sonos.status = lambda speaker: {"video_id": "lllllllll44", "position": 12}
+    result = app.playback.play("Küche", ["lllllllll44"], None, "now")
+    assert result["resumed"] == 0 and result["resume_later"] == 1800
+    assert ("Küche", "seek", 1800) not in sonos.controls
+    ready.set()
+    for _ in range(50):
+        if ("Küche", "seek", 1800) in sonos.controls:
+            break
+        __import__("time").sleep(0.05)
+    assert ("Küche", "seek", 1800) in sonos.controls

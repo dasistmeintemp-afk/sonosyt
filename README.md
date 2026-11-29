@@ -136,6 +136,16 @@ Danach:
   „…VEVO". Das gilt auch für die Sonos-App und den Sperrbildschirm. Songs haben quadratische
   Cover, Videos und Sets breite. Die Suche zeigt oben den Künstler als Top-Treffer, darunter
   „Songs" und „Videos und Sets". Im großen Player steht unten, was als Nächstes kommt.
+- **Weiterhören** (auf „Start"): angefangene Sets und lange Videos mit Fortschrittsbalken
+  („noch 48 Min"); ein Tipp macht dort weiter. Ist das Set nicht mehr im Zwischenspeicher,
+  startet es sofort und springt an die Stelle, sobald es fertig umgewandelt ist.
+- **Kapitel-Striche** im Zeitbalken; beim Ziehen steht Zeit und Kapitelname über dem Finger.
+- **Songtext im Player:** auf dem Cover nach oben wischen (oder den Songtext-Knopf antippen) –
+  der Text läuft groß an Stelle des Covers mit; der Pfeil oben rechts holt das Cover zurück.
+- **Wischen in Listen:** nach links = „Als Nächstes", nach rechts = Favorit.
+- **Großer Bildschirm** (Tablet, Computer): der Player bleibt rechts als Spalte offen.
+- Kleine Animationen und ein langsam fließender Hintergrund aus den Farben des Covers
+  (aus, wenn das System „Bewegung reduzieren" eingestellt hat).
 - **Mini-Player:** Ein Ring um den Play-Knopf zeigt wie bei Sonos, wie weit der Titel ist; unter dem
   Titel steht die Restzeit („noch 2:31 · Künstler“).
 - **Unten:** Spulen, Pause, Titel vor/zurück, Lautstärke und die Warteschlange (Titel am

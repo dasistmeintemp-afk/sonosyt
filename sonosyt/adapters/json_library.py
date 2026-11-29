@@ -246,6 +246,11 @@ class Library:
         with self._lock:
             return self._positions.get(video_id, 0)
 
+    def positions(self) -> dict[str, int]:
+        """Where long videos were left, the most recently played last."""
+        with self._lock:
+            return dict(self._positions)
+
     def set_position(self, video_id: str, seconds: int) -> None:
         """Remember where a long video was left; 0 forgets it."""
         with self._lock:

@@ -74,8 +74,13 @@ class PlaybackService:
         position = self.speakers.enqueue(speaker, [(t, self.stream_url(t, address)) for t in tracks], mode)
         self.library.played(tracks)
         self.mark_active(speaker)
-        resumed = self._resume(speaker, tracks[0]) if mode == "now" and len(tracks) == 1 else 0
-        return {"queued": [t.to_dict() for t in tracks], "position": position, "resumed": resumed}
+        resumed = later = 0
+        if mode == "now" and len(tracks) == 1:
+            resumed = self._resume(speaker, tracks[0])
+            if not resumed:
+                later = self._resume_when_ready(speaker, tracks[0])
+        return {"queued": [t.to_dict() for t in tracks], "position": position, "resumed": resumed,
+                "resume_later": later}
 
     def radio(self, speaker: str, video_id: str) -> dict:
         """This song now, similar songs after it, and autoplay on so it never ends."""
@@ -104,6 +109,27 @@ class PlaybackService:
             except Exception:  # noqa: BLE001
                 self.sleep(1)
         return 0
+
+    def _resume_when_ready(self, speaker: str, track: Track, wait: float = 900.0) -> int:
+        """A long video not converted yet (e.g. dropped from the cache): it starts at the
+        beginning, and jumps to where it was left once the complete file is there."""
+        seconds = self.library.position(track.id)
+        if not seconds or track.live:
+            return 0
+        job = self.converter.ensure(track.id)
+
+        def run():
+            if not job.done.wait(wait) or job.error:
+                return
+            try:
+                status = self.speakers.status(speaker)
+                if status.get("video_id") == track.id and (status.get("position") or 0) < seconds - 30:
+                    self.speakers.control(speaker, "seek", seconds)
+            except Exception:  # noqa: BLE001 - the room moved on: nothing to continue
+                pass
+
+        threading.Thread(target=run, name="resume", daemon=True).start()
+        return seconds
 
     def remember_position(self, status: dict) -> None:
         """Note where a long video is, so it can be continued later."""
