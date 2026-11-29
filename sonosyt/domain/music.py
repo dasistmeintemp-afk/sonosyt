@@ -39,12 +39,23 @@ def music_only(tracks: list[Track], query: str = "") -> list[Track]:
     return songs or list(tracks)
 
 
+def _artist_in_title(track: Track) -> bool:
+    """"Artist - Song": the part before " - " names the artist - for song-length uploads,
+    or when it matches the channel (a long live set of the artist's own)."""
+    if " - " not in (track.title or ""):
+        return False
+    left = track.title.split(" - ", 1)[0]
+    channel = _key(CHANNEL_SUFFIX.sub("", re.sub(r"vevo$", "", track.uploader or "", flags=re.I)))
+    matches_channel = bool(channel) and (_key(left) in channel or channel in _key(left))
+    return matches_channel or track.duration is None or track.duration <= MAX_SONG
+
+
 def artist_name(track: Track) -> str:
     """Who sings it: "Artist - Topic" channels name it, otherwise "Artist - Song" titles do."""
     uploader = (track.uploader or "").strip()
     if re.search(r"\s-\s*topic$", uploader, re.I):
         return CHANNEL_SUFFIX.sub("", uploader).strip()
-    if " - " in track.title:
+    if _artist_in_title(track):
         left = track.title.split(" - ", 1)[0]
         return re.split(r"\s+(?:feat\.?|ft\.?|x|&|,)\s+", left, maxsplit=1, flags=re.I)[0].strip()
     name = re.sub(r"vevo$", "", uploader, flags=re.I).strip()
@@ -78,3 +89,21 @@ def artist_songs(tracks: list[Track], artist: str, limit: int = 25) -> list[Trac
         seen.add(title)
         out.append(t)
     return out[:limit]
+
+
+# Video decorations that say nothing about the song: "(Official Video)", "[Lyrics]", "4K" ...
+DECORATION = re.compile(
+    r"\s*[\(\[](?:official\s*)?(?:music\s*|lyrics?\s*|lyric\s*|hd\s*|4k\s*|hq\s*)?"
+    r"(?:video|audio|visuali[sz]er|clip|musikvideo|video\s*oficial|clip\s*officiel|lyrics?|"
+    r"hd|4k|hq|remastered(?:\s*\d{4})?)(?:\s*hd|\s*4k)?[\)\]]"
+    r"|\s*\|\s*official.*$|\s+-\s+official\s+(?:music\s+)?video$", re.I)
+
+
+def song_title(track: Track) -> str:
+    """The title as a music app shows it: without "Artist - " in front and without
+    "(Official Video)" and the like. Falls back to the original if nothing is left."""
+    title = track.title or ""
+    if _artist_in_title(track) and not re.search(r"\s-\s*topic$", track.uploader or "", re.I):
+        title = title.split(" - ", 1)[1]
+    title = DECORATION.sub("", title).strip(" -|")
+    return title or track.title

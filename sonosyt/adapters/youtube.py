@@ -11,6 +11,7 @@ import subprocess
 import sys
 import urllib.parse
 import urllib.request
+from dataclasses import replace
 
 from ..domain.errors import MediaError
 from ..domain.playback import youtube_problem
@@ -29,6 +30,7 @@ def _track_from_info(info: dict) -> Track | None:
         uploader=info.get("channel") or info.get("uploader") or ", ".join(info.get("artists") or []),
         duration=int(duration) if duration and not live else None,
         live=live,
+        song=bool(re.search(r"\s-\s*topic$", info.get("channel") or info.get("uploader") or "", re.I)),
     )
 
 
@@ -91,7 +93,7 @@ def music_search(query: str, limit: int = 10) -> list[Track]:
     if not query:
         return []
     url = "https://music.youtube.com/search?" + urllib.parse.urlencode({"q": query}) + "#songs"
-    return [t for t in _tracks(_extract(url, playlist=True, items=limit)) if not t.live][:limit]
+    return [replace(t, song=True) for t in _tracks(_extract(url, playlist=True, items=limit)) if not t.live][:limit]
 
 
 def chapters(video_id: str) -> list[dict]:

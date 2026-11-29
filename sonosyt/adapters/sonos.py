@@ -8,6 +8,7 @@ import threading
 import time
 
 from ..domain.errors import SpeakerError
+from ..domain.music import artist_name, song_title
 from ..domain.track import Track
 
 log = logging.getLogger(__name__)
@@ -40,11 +41,11 @@ def build_didl(track: Track, uri: str):
         duration=None if track.live else _hms(track.duration),
     )
     return DidlMusicTrack(
-        title=track.title,
+        title=song_title(track),   # as a music app shows it, also in the Sonos app and lock screens
         parent_id="-1",
         item_id="-1",
         resources=[resource],
-        creator=track.uploader or "YouTube",
+        creator=artist_name(track) or track.uploader or "YouTube",
         album="YouTube",
         album_art_uri=track.thumbnail,
     )

@@ -141,3 +141,28 @@ def test_music_search_combines_youtube_music_and_youtube():
     # YouTube Music unreachable: YouTube alone
     down = TrackCatalog(Catalog(videos, songs="down"), Converter(), Library())
     assert [t.id[0] for t in down.search("artist", music=True)] == ["a", "v"]
+
+
+def test_song_titles_without_decoration():
+    from sonosyt.domain.music import song_title
+
+    cases = [
+        (T("a", "Ed Sheeran - Perfect (Official Music Video)", "Ed Sheeran"), "Perfect"),
+        (T("b", "Perfect", "Ed Sheeran - Topic"), "Perfect"),
+        (T("c", "Apache 207 - Komet (Lyrics)", "Lyric Kanal"), "Komet"),
+        (T("d", "Fred again.. - Rooftop Live (Arun's Roof, London)", "Fred again . ."), "Rooftop Live (Arun's Roof, London)"),
+        (T("e", "Calvin Harris - Summer [Official Video] 4K", "CalvinHarrisVEVO"), "Summer 4K"),
+        (T("f", "Song Name (feat. Someone) [Official Audio]", "Artist"), "Song Name (feat. Someone)"),
+        (T("g", "Boiler Room Berlin: DJ Name", "Boiler Room"), "Boiler Room Berlin: DJ Name"),
+        (T("h", "Interview - Teil 2", "Sender", 1800), "Interview - Teil 2"),   # a long talk, not "Artist - Song"
+        (T("i", "(Official Video)", "X"), "(Official Video)"),            # never empty
+        (T("j", "Artist - Track | Official Video", "Artist"), "Track"),
+    ]
+    for track, want in cases:
+        assert song_title(track) == want, (track.title, song_title(track))
+
+
+def test_song_flag_round_trips():
+    t = Track("aaaaaaaaaaa", "Perfect", "Ed Sheeran - Topic", 263, song=True)
+    assert t.to_dict()["song"] is True and Track.from_dict(t.to_dict()).song
+    assert Track.from_dict({"id": "aaaaaaaaaaa", "title": "x"}).song is False

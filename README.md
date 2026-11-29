@@ -131,6 +131,11 @@ Danach:
   einbetten lässt: Das Bild kommt über deinen Server. Bild und Ton liegen auf Bruchteile einer
   Sekunde beieinander; wer es noch genauer will, stellt unter Einstellungen → Video-Versatz nach.
   **Handy quer halten** zeigt das Video im ganzen Bildschirm, ein Tipp blendet die Steuerung ein.
+- **Aufgeräumte Darstellung:** Titel erscheinen wie in einer Musik-App – ohne „Künstler - " davor
+  und ohne „(Official Video)", „[Lyrics]" usw.; als Künstler steht der Name statt „… - Topic" oder
+  „…VEVO". Das gilt auch für die Sonos-App und den Sperrbildschirm. Songs haben quadratische
+  Cover, Videos und Sets breite. Die Suche zeigt oben den Künstler als Top-Treffer, darunter
+  „Songs" und „Videos und Sets". Im großen Player steht unten, was als Nächstes kommt.
 - **Mini-Player:** Ein Ring um den Play-Knopf zeigt wie bei Sonos, wie weit der Titel ist; unter dem
   Titel steht die Restzeit („noch 2:31 · Künstler“).
 - **Unten:** Spulen, Pause, Titel vor/zurück, Lautstärke und die Warteschlange (Titel am

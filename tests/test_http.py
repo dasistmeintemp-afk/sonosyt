@@ -177,7 +177,7 @@ def test_ui_and_search(srv):
     assert status == 200
     assert json.loads(body)[0] == {
         "id": VID, "title": "Song", "uploader": "Chan", "duration": 1, "live": False,
-        "thumbnail": f"https://i.ytimg.com/vi/{VID}/hqdefault.jpg",
+        "thumbnail": f"https://i.ytimg.com/vi/{VID}/hqdefault.jpg", "song": False,
     }
 
 

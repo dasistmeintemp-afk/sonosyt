@@ -30,6 +30,7 @@ class Track:
     uploader: str = ""
     duration: int | None = None  # seconds
     live: bool = False  # a running livestream: endless, cannot be cached
+    song: bool = False  # a song upload (YouTube Music, "Artist - Topic") rather than a video
 
     @property
     def thumbnail(self) -> str:
@@ -47,4 +48,5 @@ class Track:
             uploader=str(data.get("uploader") or ""),
             duration=int(duration) if duration else None,
             live=bool(data.get("live")),
+            song=bool(data.get("song")),
         )
