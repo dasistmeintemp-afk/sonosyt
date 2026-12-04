@@ -144,6 +144,10 @@ Danach:
   der Text läuft groß an Stelle des Covers mit; der Pfeil oben rechts holt das Cover zurück.
 - **Wischen in Listen:** nach links = „Als Nächstes", nach rechts = Favorit.
 - **Großer Bildschirm** (Tablet, Computer): der Player bleibt rechts als Spalte offen.
+- **Farben aus dem Cover:** Im großen Player nehmen Balken, Knöpfe und Hervorhebungen die Farbe des
+  Covers an, das Cover leuchtet in seiner Farbe; laufende Räume zeigen ihr Cover verschwommen.
+- Die große Überschrift schrumpft beim Scrollen und wandert in die obere Leiste (Tipp darauf
+  springt nach oben); Mini-Player aus Milchglas; gefüllte Symbole für den aktiven Bereich.
 - Kleine Animationen und ein langsam fließender Hintergrund aus den Farben des Covers
   (aus, wenn das System „Bewegung reduzieren" eingestellt hat).
 - **Mini-Player:** Ein Ring um den Play-Knopf zeigt wie bei Sonos, wie weit der Titel ist; unter dem
