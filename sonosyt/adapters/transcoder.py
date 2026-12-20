@@ -8,6 +8,7 @@ regular file, which gives Sonos a duration and lets it seek.
 
 from __future__ import annotations
 
+import contextlib
 import logging
 import os
 import queue
@@ -16,18 +17,17 @@ import sys
 import threading
 import time
 from pathlib import Path
-from typing import Callable, Iterator
+from collections.abc import Callable, Iterator, Sequence
 
 from ..domain.track import VIDEO_ID_RE, watch_url
-from .youtube_account import cookie_args
 
 log = logging.getLogger(__name__)
 
 
-def ytdlp_source_cmd(video_id: str) -> list[str]:
+def ytdlp_source_cmd(video_id: str, auth: Sequence[str] = ()) -> list[str]:
     """Command that writes the best audio stream of a video to stdout."""
     return [
-        sys.executable, "-m", "yt_dlp", *cookie_args(),
+        sys.executable, "-m", "yt_dlp", *auth,
         "--quiet", "--no-warnings", "--no-playlist",
         "--socket-timeout", "30",  # a stalled download fails instead of hanging forever
         "-f", "bestaudio/best",
@@ -36,10 +36,10 @@ def ytdlp_source_cmd(video_id: str) -> list[str]:
     ]
 
 
-def ytdlp_live_url_cmd(video_id: str) -> list[str]:
+def ytdlp_live_url_cmd(video_id: str, auth: Sequence[str] = ()) -> list[str]:
     """Command that prints the stream (HLS) URL of a running livestream."""
     return [
-        sys.executable, "-m", "yt_dlp", *cookie_args(),
+        sys.executable, "-m", "yt_dlp", *auth,
         "--quiet", "--no-warnings", "--no-playlist",
         "--socket-timeout", "30",
         # Livestreams have no audio-only variant; a small picture is enough.
@@ -80,9 +80,9 @@ class Job:
     def follow(self, chunk_size: int = 64 * 1024) -> Iterator[bytes]:
         """Yield the audio from the start, tailing the file while it grows."""
         try:
-            f = open(self.path, "rb")
+            f = open(self.path, "rb")  # noqa: SIM115 - closed by the with below
         except FileNotFoundError:
-            f = open(self.final, "rb")  # finished in the meantime
+            f = open(self.final, "rb")  # noqa: SIM115 - finished in the meantime
         with f:
             while True:
                 data = f.read(chunk_size)
@@ -138,10 +138,8 @@ class Transcoder:
         path = self.final_path(video_id)
         if not path.is_file():
             return None
-        try:
+        with contextlib.suppress(OSError):
             os.utime(path)  # mark as recently used for cache eviction
-        except OSError:
-            pass
         return path
 
     def ensure(self, video_id: str) -> Job:
@@ -296,10 +294,8 @@ class Transcoder:
         files = [p for p in self.cache_dir.glob("*.mp3") if p.is_file()]
         size = 0
         for path in files:
-            try:
+            with contextlib.suppress(OSError):
                 size += path.stat().st_size
-            except OSError:
-                pass
         return {"files": len(files), "bytes": size, "max_bytes": self.max_cache_bytes}
 
     def clear_cache(self) -> int:

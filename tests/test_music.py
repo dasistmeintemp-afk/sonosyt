@@ -99,7 +99,8 @@ def test_music_search_filters_terms_but_not_links():
 
 def test_new_songs_of_followed_artists():
     now = [1000.0]
-    newest = {"Mara": [T("m1", "Ozean", "Mara - Topic"), T("m2", "Mara - Gold", "Mara"), T("x1", "Ozean (Cover)", "Fan")],
+    newest = {"Mara": [T("m1", "Ozean", "Mara - Topic"), T("m2", "Mara - Gold", "Mara"),
+                       T("x1", "Ozean (Cover)", "Fan")],
               "Rico": [T("r1", "Fieber", "Rico - Topic")]}
     library = Library()
     artists = ArtistService(TrackCatalog(Catalog([], newest), Converter(), library), library,
@@ -150,7 +151,8 @@ def test_song_titles_without_decoration():
         (T("a", "Ed Sheeran - Perfect (Official Music Video)", "Ed Sheeran"), "Perfect"),
         (T("b", "Perfect", "Ed Sheeran - Topic"), "Perfect"),
         (T("c", "Apache 207 - Komet (Lyrics)", "Lyric Kanal"), "Komet"),
-        (T("d", "Fred again.. - Rooftop Live (Arun's Roof, London)", "Fred again . ."), "Rooftop Live (Arun's Roof, London)"),
+        (T("d", "Fred again.. - Rooftop Live (Arun's Roof, London)", "Fred again . ."),
+         "Rooftop Live (Arun's Roof, London)"),
         (T("e", "Calvin Harris - Summer [Official Video] 4K", "CalvinHarrisVEVO"), "Summer 4K"),
         (T("f", "Song Name (feat. Someone) [Official Audio]", "Artist"), "Song Name (feat. Someone)"),
         (T("g", "Boiler Room Berlin: DJ Name", "Boiler Room"), "Boiler Room Berlin: DJ Name"),

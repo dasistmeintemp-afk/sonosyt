@@ -40,7 +40,7 @@ class Track:
         return {**asdict(self), "thumbnail": self.thumbnail}
 
     @classmethod
-    def from_dict(cls, data: dict) -> "Track":
+    def from_dict(cls, data: dict) -> Track:
         duration = data.get("duration")
         return cls(
             id=watch_id(str(data["id"])),

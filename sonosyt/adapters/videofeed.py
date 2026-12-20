@@ -20,13 +20,13 @@ import time
 import urllib.error
 import urllib.request
 from collections import OrderedDict
+from collections.abc import Sequence
 from dataclasses import dataclass
 
 from ..application.ports import VideoPiece
 from ..domain.errors import MediaError
 from ..domain.playback import youtube_problem
 from ..domain.track import watch_url
-from .youtube_account import cookie_args
 
 # Widely playable H.264 up to 720p first; anything plain-HTTP after that.
 FORMAT = ("bv*[height<=720][vcodec^=avc1][protocol=https]/bv*[height<=720][protocol=https]"
@@ -43,9 +43,9 @@ class Source:
     content_type: str
 
 
-def resolve(video_id: str) -> Source:
+def resolve(video_id: str, auth: Sequence[str] = ()) -> Source:
     """Ask yt-dlp for the address of a video-only stream of ``video_id``."""
-    cmd = [sys.executable, "-m", "yt_dlp", *cookie_args(), "--dump-json", "--no-playlist", "--no-warnings",
+    cmd = [sys.executable, "-m", "yt_dlp", *auth, "--dump-json", "--no-playlist", "--no-warnings",
            "-f", FORMAT, "--", watch_url(video_id)]
     try:
         proc = subprocess.run(cmd, capture_output=True, text=True, timeout=60)

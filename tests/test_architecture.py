@@ -70,6 +70,20 @@ def test_only_adapters_and_the_composition_root_touch_technology():
     assert not offenders, sorted(offenders)
 
 
+def test_outbound_adapters_do_not_know_each_other():
+    """Adapters for the outside world are connected only by the composition root
+    (bootstrap.py); the inbound ones (HTTP server, command line) may start things."""
+    inbound = {"cli.py", "http"}
+    offenders = {
+        f"{path.relative_to(PACKAGE)} imports {name}"
+        for path in files("adapters")
+        if not inbound & set(path.relative_to(PACKAGE / "adapters").parts)
+        for name in imports(path)
+        if name.startswith("sonosyt.adapters.") and name.split(".")[2] != path.stem
+    }
+    assert not offenders, sorted(offenders)
+
+
 def test_the_layout_is_what_the_readme_describes():
     for layer in ("domain", "application", "adapters"):
         assert (PACKAGE / layer / "__init__.py").exists()

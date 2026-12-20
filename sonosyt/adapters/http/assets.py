@@ -9,7 +9,7 @@ app fetch them anew after every update.
 
 from __future__ import annotations
 
-from functools import lru_cache
+from functools import cache
 from importlib import resources
 
 WEB = resources.files(__package__).joinpath("web")
@@ -17,7 +17,7 @@ BUNDLES = {"/app.css": ("css", "text/css; charset=utf-8"),
            "/app.js": ("js", "text/javascript; charset=utf-8")}
 
 
-@lru_cache(maxsize=None)
+@cache
 def bundle(folder: str) -> bytes:
     """All files of web/<folder>, in order, each introduced by its name."""
     parts = sorted((f for f in WEB.joinpath(folder).iterdir() if f.name.endswith("." + folder)),
@@ -26,6 +26,6 @@ def bundle(folder: str) -> bytes:
     return b"\n".join(comment.format(f.name).encode() + f.read_bytes() for f in parts)
 
 
-@lru_cache(maxsize=None)
+@cache
 def page(version: str) -> bytes:
     return WEB.joinpath("index.html").read_bytes().replace(b"{{version}}", version.encode())

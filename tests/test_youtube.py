@@ -11,7 +11,7 @@ def extract(monkeypatch):
     calls = []
     result = {}
 
-    def fake(target, playlist=False):
+    def fake(target, playlist=False, **kwargs):
         calls.append(target)
         return result
 
@@ -101,7 +101,7 @@ def test_catalog_updates_ytdlp_once_when_youtube_changed(monkeypatch):
 
     attempts = []
 
-    def flaky(query, limit=10):
+    def flaky(query, limit=10, auth=()):
         attempts.append(query)
         if len(attempts) == 1:
             raise MediaError("ERROR: [youtube] abc: Unable to extract player response; please report this issue")
@@ -113,7 +113,7 @@ def test_catalog_updates_ytdlp_once_when_youtube_changed(monkeypatch):
     assert catalog.lookup("song") == [Track("aaaaaaaaaaa", "T")]
     assert heals == [1] and attempts == ["song", "song"]
 
-    def broken(query, limit=10):
+    def broken(query, limit=10, auth=()):
         raise MediaError("Unable to extract")
 
     monkeypatch.setattr(youtube, "lookup", broken)
@@ -129,7 +129,7 @@ def test_catalog_updates_ytdlp_once_when_youtube_changed(monkeypatch):
 def test_real_errors_do_not_trigger_an_update(monkeypatch):
     from sonosyt.adapters.youtube import YtDlpCatalog
 
-    def unavailable(query, limit=10):
+    def unavailable(query, limit=10, auth=()):
         raise MediaError("ERROR: [youtube] abc: Video unavailable")
 
     monkeypatch.setattr(youtube, "lookup", unavailable)
@@ -139,3 +139,20 @@ def test_real_errors_do_not_trigger_an_update(monkeypatch):
     with pytest.raises(MediaError):
         YtDlpCatalog().lookup("x")  # without auto-update nothing is attempted
     assert heals == []
+
+
+def test_sign_in_arguments_reach_yt_dlp(monkeypatch):
+    seen = []
+
+    class Proc:
+        returncode = 0
+        stdout = '{"entries": []}'
+        stderr = ""
+
+    monkeypatch.setattr(youtube.subprocess, "run", lambda cmd, **kw: seen.append(cmd) or Proc())
+    catalog = youtube.YtDlpCatalog(auth=lambda: ["--cookies", "/data/copy.txt"])
+    catalog.lookup("song")
+    catalog.related("aaaaaaaaaaa")
+    assert all(cmd[3:5] == ["--cookies", "/data/copy.txt"] for cmd in seen) and len(seen) == 2
+    youtube.YtDlpCatalog().lookup("song")
+    assert "--cookies" not in seen[-1]   # no sign-in: no cookies

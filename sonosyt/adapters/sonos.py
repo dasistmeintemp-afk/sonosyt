@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import contextlib
 import logging
 import re
 import threading
@@ -251,53 +252,60 @@ class SonosController:
             coord.play_from_queue(first - 1)
         return first
 
+    # Transport commands that need nothing but the call.
+    SIMPLE = {"play": "play", "pause": "pause", "stop": "stop", "next": "next",
+              "previous": "previous", "clear": "clear_queue"}
+
     def control(
         self, speaker: str, action: str, value: int | None = None, to: int | None = None
     ) -> None:
-        coord = self._coordinator(self.get(speaker))
-        methods = {
-            "play": "play",
-            "pause": "pause",
-            "stop": "stop",
-            "next": "next",
-            "previous": "previous",
-            "clear": "clear_queue",
-        }
-        if action in methods:
-            getattr(coord, methods[action])()
-        elif action == "seek":
-            coord.seek(_hms(max(0, int(value))) or "0:00:00")
-        elif action == "play_index":  # 0-based queue index
-            coord.play_from_queue(int(value))
-        elif action == "remove":
-            coord.remove_from_queue(int(value))
-        elif action == "move":  # queue item at 0-based index ``value`` to index ``to``
-            try:
-                coord.move_in_queue(int(value), int(to))
-            except ValueError as exc:
-                raise SpeakerError("Diese Position gibt es in der Warteschlange nicht.") from exc
-        elif action == "crossfade":
-            coord.cross_fade = bool(value)
-        elif action == "mute":
-            self._volume_target(self.get(speaker)).mute = bool(value)
-        elif action in ("shuffle", "repeat"):
-            # Only possible while the queue is playing; Sonos refuses otherwise.
-            try:
-                if action == "shuffle":
-                    coord.shuffle = bool(value)
-                else:
-                    coord.repeat = {0: False, 1: True, 2: "ONE"}[int(value or 0)]
-            except KeyError:
-                raise SpeakerError("Ungültiger Wert für Wiederholen.")
-            except Exception as exc:  # noqa: BLE001
-                raise SpeakerError(
-                    "Zufall/Wiederholen geht nur, während die Warteschlange läuft."
-                ) from exc
-        elif action == "sleep":  # minutes; 0 switches the timer off
-            minutes = max(0, int(value or 0))
-            coord.set_sleep_timer(minutes * 60 if minutes else None)
-        else:
+        dev = self.get(speaker)
+        coord = self._coordinator(dev)
+        if action in self.SIMPLE:
+            return getattr(coord, self.SIMPLE[action])()
+        handler = {
+            "seek": lambda: coord.seek(_hms(max(0, int(value))) or "0:00:00"),
+            "play_index": lambda: coord.play_from_queue(int(value)),   # 0-based queue index
+            "remove": lambda: coord.remove_from_queue(int(value)),
+            "move": lambda: self._move(coord, int(value), int(to)),
+            "crossfade": lambda: setattr(coord, "cross_fade", bool(value)),
+            "mute": lambda: setattr(self._volume_target(dev), "mute", bool(value)),
+            "shuffle": lambda: self._play_mode(coord, "shuffle", bool(value)),
+            "repeat": lambda: self._play_mode(coord, "repeat", self._repeat_value(value)),
+            "sleep": lambda: self._sleep(coord, value),
+        }.get(action)
+        if handler is None:
             raise SpeakerError(f"Unbekannte Aktion: {action!r}")
+        handler()
+
+    @staticmethod
+    def _move(coord, index: int, to: int) -> None:
+        """Queue item at 0-based ``index`` to index ``to``."""
+        try:
+            coord.move_in_queue(index, to)
+        except ValueError as exc:
+            raise SpeakerError("Diese Position gibt es in der Warteschlange nicht.") from exc
+
+    @staticmethod
+    def _repeat_value(value):
+        try:
+            return {0: False, 1: True, 2: "ONE"}[int(value or 0)]
+        except KeyError:
+            raise SpeakerError("Ungültiger Wert für Wiederholen.") from None
+
+    @staticmethod
+    def _play_mode(coord, name: str, value) -> None:
+        """Shuffle or repeat - only possible while the queue is playing; Sonos refuses otherwise."""
+        try:
+            setattr(coord, name, value)
+        except Exception as exc:  # noqa: BLE001
+            raise SpeakerError("Zufall/Wiederholen geht nur, während die Warteschlange läuft.") from exc
+
+    @staticmethod
+    def _sleep(coord, value) -> None:
+        """Minutes; 0 switches the timer off."""
+        minutes = max(0, int(value or 0))
+        coord.set_sleep_timer(minutes * 60 if minutes else None)
 
     def set_volume(self, speaker: str, volume: int, single: bool = False) -> None:
         """Set the volume of a room's whole group, or with ``single`` just the room."""
@@ -310,10 +318,8 @@ class SonosController:
     def rooms(self, speaker: str) -> list[dict]:
         """All rooms, with their own volume and whether they play with ``speaker``."""
         dev = self.get(speaker)
-        try:
+        with contextlib.suppress(Exception):
             dev.zone_group_state.clear_cache()  # show a regrouping at once, not 5 s later
-        except Exception:  # noqa: BLE001
-            pass
         try:
             members = {m.ip_address for m in dev.group.members}
         except Exception:  # noqa: BLE001
@@ -366,10 +372,8 @@ class SonosController:
                 f" – der Lautsprecher hat abgelehnt ({upnp_error or exc})."
             ) from exc
         for device in (dev, other, coordinator):  # forget the cached grouping
-            try:
+            with contextlib.suppress(Exception):
                 device.zone_group_state.clear_cache()
-            except Exception:  # noqa: BLE001
-                pass
 
     def status(self, speaker: str) -> dict:
         dev = self.get(speaker)

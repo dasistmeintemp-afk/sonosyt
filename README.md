@@ -362,10 +362,24 @@ sonosyt/
     transcoder.py    yt-dlp + ffmpeg         → AudioConverter
     json_library.py  JSON-Datei              → LibraryRepository
     lrclib.py, thumbnails.py, network.py, updater.py
+    youtube_account.py  cookies.txt         → YouTubeAccount (optionale Anmeldung)
+    pot_provider.py  Bot-Schutz (PO-Token-Dienst), wird vom Server gestartet
     http/            Web-Server und Oberfläche (eingehend)
+      server.py        Routen: übersetzt nur zwischen HTTP und Anwendungsfällen
+      assets.py        liefert die Oberfläche aus
+      web/index.html   nur das Markup
+      web/css/NN-*.css Gestaltung, eine Datei je Bereich
+      web/js/NN-*.js   Verhalten, eine Datei je Bereich
     cli.py           Kommandozeile (eingehend)
-  bootstrap.py     Composition Root: verbindet Ports mit Adaptern
+  bootstrap.py     Composition Root: erzeugt die Adapter und verbindet sie mit den Ports
 ```
+
+Die Oberfläche ist in kleine Dateien je Thema aufgeteilt (Suche, Player, Kapitel, Räume …).
+Der Server setzt sie in der Reihenfolge ihrer Nummern zu `/app.css` und `/app.js` zusammen –
+ohne Build-Schritt; die Versionsnummer in den Adressen sorgt dafür, dass Browser und App nach
+einem Update die neuen Dateien laden. Abhängigkeiten zwischen Adaptern laufen ausschließlich
+über den Composition Root (z. B. bekommt alles, was yt-dlp aufruft, die optionale Anmeldung
+von dort übergeben) – es gibt keinen globalen Zustand.
 
 `tests/test_architecture.py` prüft bei jedem Testlauf, dass Domain und Anwendung keine Adapter
 oder Fremdbibliotheken importieren. Für Tests werden die Adapter über `bootstrap.build(...)`
@@ -374,6 +388,19 @@ durch Fakes ersetzt.
 ## Entwicklung
 
 ```sh
-.venv/bin/pip install -e '.[dev]'
-.venv/bin/python -m pytest
+make install     # .venv mit allen Entwickler-Werkzeugen
+make check       # alles, was GitHub bei jedem Push prüft:
+                 #   make lint  – Ruff (Stil, typische Fehler, Komplexität)
+                 #   make test  – Unit-, HTTP- und Architektur-Tests (pytest)
+                 #   make e2e   – die Oberfläche in Chromium gegen den Simulator
+make simulator   # Oberfläche mit simulierten Lautsprechern: http://127.0.0.1:8397/
 ```
+
+Die Browser-Tests (`tests/e2e/ui.test.cjs`) brauchen Node 22 und Playwright mit Chromium
+(`npm install --no-save playwright && npx playwright install chromium`), für die Video-Tests
+außerdem ffmpeg. Der Simulator (`tests/e2e/simulator.py`) startet den echten Server; ersetzt
+sind nur Lautsprecher, YouTube, Video und Charts.
+
+Auf GitHub laufen bei jedem Push: Lint und Tests, die Browser-Tests, ein Test des Docker-Images
+(startet es, prüft Antwort und Bot-Schutz) und danach die Veröffentlichung des Images; die
+Android-App wird bei Änderungen unter `android/` gebaut und als Release veröffentlicht.

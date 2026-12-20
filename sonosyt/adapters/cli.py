@@ -35,11 +35,11 @@ def _call(server: str, path: str, payload: dict | None = None):
             message = json.load(exc)["error"]
         except Exception:  # noqa: BLE001
             message = str(exc)
-        raise SystemExit(f"Fehler: {message}")
+        raise SystemExit(f"Fehler: {message}") from None
     except urllib.error.URLError as exc:
         raise SystemExit(
             f"Server {server} nicht erreichbar ({exc.reason}). Läuft `sonosyt serve`?"
-        )
+        ) from None
 
 
 def cmd_serve(args) -> int:

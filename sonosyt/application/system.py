@@ -6,7 +6,7 @@ import threading
 import time
 
 from ..domain.errors import MediaError
-from ..domain.track import Track, watch_id
+from ..domain.track import watch_id
 from .playback import PlaybackService
 from .ports import AudioConverter, Network, SpeakerSystem, Thumbnails, Tools, VideoFeed
 

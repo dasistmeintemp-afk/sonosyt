@@ -34,10 +34,7 @@ class TrackCatalog:
         """With ``music``, a search term finds songs only (links are taken as they are)."""
         term = query.strip()
         songs = music and not term.lower().startswith(("http://", "https://")) and not VIDEO_ID_RE.match(term)
-        if songs:
-            found = self._music_search(term, limit)
-        else:
-            found = self.catalog.lookup(query, limit)
+        found = self._music_search(term, limit) if songs else self.catalog.lookup(query, limit)
         self.remember(found)
         if prefetch:
             # Convert the most likely picks already, so a tap starts at once.

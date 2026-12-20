@@ -30,20 +30,11 @@ DOMAINS = re.compile(r"(^|\.)(youtube\.com|google\.com)$", re.I)
 SIGN_IN = {"SAPISID", "__Secure-3PAPISID", "__Secure-3PSID", "__Secure-1PSID", "SID", "LOGIN_INFO"}
 COPY_LIFETIME = 6 * 3600
 
-_cookies: Path | None = None
-
-
-def configure(path: str | os.PathLike | None) -> None:
-    """Where the sign-in lives (set once at startup)."""
-    global _cookies
-    _cookies = Path(path) if path else None
-
-
-def cookie_args() -> list[str]:
-    """yt-dlp arguments for the sign-in, or none without one."""
-    if _cookies is None or not _cookies.is_file():
+def cookie_args_for(cookies: Path) -> list[str]:
+    """yt-dlp arguments for the sign-in in ``cookies``, or none without one."""
+    if not cookies.is_file():
         return []
-    copies = _cookies.parent / "cookies-tmp"
+    copies = cookies.parent / "cookies-tmp"
     copies.mkdir(mode=0o700, exist_ok=True)
     now = time.time()
     for old in copies.glob("*.txt"):  # left by finished runs
@@ -53,7 +44,7 @@ def cookie_args() -> list[str]:
         except OSError:
             pass
     copy = copies / f"{uuid.uuid4().hex}.txt"
-    shutil.copyfile(_cookies, copy)
+    shutil.copyfile(cookies, copy)
     os.chmod(copy, 0o600)
     return ["--cookies", str(copy)]
 
@@ -75,7 +66,10 @@ def parse(text: str) -> list[str]:
 class YouTubeAccount:
     def __init__(self, path: str | os.PathLike):
         self.path = Path(path)
-        configure(self.path)
+
+    def cookie_args(self) -> list[str]:
+        """For every yt-dlp run: the sign-in (a copy of its own), or nothing."""
+        return cookie_args_for(self.path)
 
     def connected(self) -> bool:
         return self.path.is_file()
@@ -101,7 +95,7 @@ class YouTubeAccount:
         """The account's own and saved playlists."""
         if not self.connected():
             return []
-        cmd = [sys.executable, "-m", "yt_dlp", *cookie_args(), "--dump-single-json", "--flat-playlist",
+        cmd = [sys.executable, "-m", "yt_dlp", *self.cookie_args(), "--dump-single-json", "--flat-playlist",
                "--no-warnings", "--", "https://www.youtube.com/feed/playlists"]
         try:
             proc = subprocess.run(cmd, capture_output=True, text=True, timeout=90)

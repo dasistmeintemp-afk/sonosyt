@@ -64,7 +64,10 @@ def start_auto_update(interval: float = INTERVAL) -> threading.Thread:
 
 
 class YtDlpTools:
-    """The Tools port."""
+    """The Tools port. ``bot_check`` asks the PO-token provider whether it runs."""
+
+    def __init__(self, bot_check=lambda: None):
+        self.bot_check = bot_check
 
     def ytdlp_version(self) -> str:
         return ytdlp_version()
@@ -73,9 +76,7 @@ class YtDlpTools:
         return latest_server_version()
 
     def bot_protection(self) -> dict | None:
-        from .pot_provider import ping
-
-        return ping()
+        return self.bot_check()
 
 
 # The published server image. Its tags are the release versions (0.2.<build>).

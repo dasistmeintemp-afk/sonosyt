@@ -17,6 +17,17 @@ from ..domain.track import Track
 HISTORY_LIMIT = 50
 
 
+def _valid(items, parse) -> list:
+    """Each item parsed; one that is damaged or from an older version is skipped, not fatal."""
+    out = []
+    for item in items or []:
+        try:
+            out.append(parse(item))
+        except (KeyError, TypeError, ValueError):
+            continue
+    return out
+
+
 class Library:
     def __init__(self, path: str | os.PathLike):
         self.path = Path(path)
@@ -38,40 +49,17 @@ class Library:
             return
         if not isinstance(data, dict):
             return
-
-        def tracks(key, source=data) -> list[Track]:
-            out = []
-            for item in source.get(key) or []:
-                try:
-                    out.append(Track.from_dict(item))
-                except (KeyError, TypeError, ValueError):
-                    continue
-            return out
-
-        self._favorites = tracks("favorites")
-        self._history = tracks("history")[:HISTORY_LIMIT]
+        self._favorites = _valid(data.get("favorites"), Track.from_dict)
+        self._history = _valid(data.get("history"), Track.from_dict)[:HISTORY_LIMIT]
         self._autoplay = {str(name) for name in data.get("autoplay") or []}
         self._artists = [str(a)[:80] for a in data.get("artists") or [] if str(a).strip()][:50]
-        positions = data.get("positions")
-        if isinstance(positions, dict):
-            for video_id, seconds in positions.items():
-                try:
-                    self._positions[str(video_id)] = int(seconds)
-                except (TypeError, ValueError):
-                    continue
-        for alarm in data.get("alarms") or []:
-            try:
-                self._alarms.append(normalize_alarm(alarm))
-            except (ValueError, TypeError, KeyError):
-                continue
-        for preset in data.get("presets") or []:
-            try:
-                self._presets.append(normalize_preset(preset))
-            except (ValueError, TypeError, KeyError):
-                continue
-        for entry in data.get("playlists") or []:
-            if isinstance(entry, dict) and entry.get("name"):
-                self._playlists[str(entry["name"])] = tracks("tracks", entry)
+        positions = data.get("positions") if isinstance(data.get("positions"), dict) else {}
+        self._positions = dict(_valid(positions.items(), lambda item: (str(item[0]), int(item[1]))))
+        self._alarms = _valid(data.get("alarms"), normalize_alarm)
+        self._presets = _valid(data.get("presets"), normalize_preset)
+        self._playlists = {str(entry["name"]): _valid(entry.get("tracks"), Track.from_dict)
+                           for entry in data.get("playlists") or []
+                           if isinstance(entry, dict) and entry.get("name")}
 
     def _save(self) -> None:
         data = {

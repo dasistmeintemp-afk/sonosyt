@@ -1,4 +1,5 @@
 import json
+import pathlib
 import threading
 import urllib.error
 import urllib.request
@@ -425,7 +426,6 @@ def test_info_and_clearing_cache_and_history(srv):
 
 
 def test_long_videos_resume_where_they_were_left(srv):
-    import time
 
     base, app, sonos = srv
     call(base + "/api/search?q=beatles")
@@ -669,7 +669,8 @@ def test_video_for_the_phone_is_relayed_in_pieces(srv):
 def test_charts_on_the_start_screen(srv):
     base, env, _ = srv
     app = env.app
-    app.charts.source = type("S", (), {"top_songs": lambda self, c, n: [{"title": "Song", "artist": "Chan", "art": ""}]})()
+    songs = [{"title": "Song", "artist": "Chan", "art": ""}]
+    app.charts.source = type("S", (), {"top_songs": lambda self, c, n: songs})()
     app.charts.background = False
     status, _, body = call(base + "/api/charts")
     data = json.loads(body)
@@ -692,7 +693,8 @@ def test_server_update_check(srv):
 def test_radio_follow_and_artist_routes(srv):
     base, env, sonos = srv
     app = env.app
-    env.catalog.related = lambda vid: [Track("ddddddddddd", "Fresh", "X", 200), Track("eeeeeeeeeee", "Long mix", "X", 4000),
+    env.catalog.related = lambda vid: [Track("ddddddddddd", "Fresh", "X", 200),
+                                       Track("eeeeeeeeeee", "Long mix", "X", 4000),
                                        Track("llllllllll1", "Live", live=True)]
     call(base + "/api/search?q=beatles")
     status, _, body = call(base + "/api/radio", {"speaker": "Küche", "id": VID})
@@ -711,8 +713,6 @@ def test_radio_follow_and_artist_routes(srv):
 
 
 def test_youtube_sign_in(srv, tmp_path):
-    from sonosyt.adapters import youtube_account
-
     base, env, _ = srv
     good = "\n".join([
         "# Netscape HTTP Cookie File",
@@ -729,14 +729,15 @@ def test_youtube_sign_in(srv, tmp_path):
     saved = env.app.account.account.path
     assert "bank.example" not in saved.read_text() and (saved.stat().st_mode & 0o077) == 0
     # every yt-dlp run gets its own copy of the sign-in
-    args = youtube_account.cookie_args()
-    assert args[0] == "--cookies" and args[1] != str(saved) and "SAPISID" in open(args[1]).read()
+    args = env.app.account.account.cookie_args()
+    assert args[0] == "--cookies" and args[1] != str(saved)
+    assert "SAPISID" in pathlib.Path(args[1]).read_text()
     env.app.account.account.playlists = lambda: [{"id": "PLmine", "title": "Sport", "count": 3}]
     lists = json.loads(call(base + "/api/youtube/lists")[2])
-    assert [l["title"] for l in lists] == ["Mag ich", "Später ansehen", "Sport"]
+    assert [entry["title"] for entry in lists] == ["Mag ich", "Später ansehen", "Sport"]
     assert lists[2]["url"] == "https://www.youtube.com/playlist?list=PLmine"
     assert json.loads(call(base + "/api/youtube/disconnect", {})[2]) == {"connected": False}
-    assert not saved.exists() and youtube_account.cookie_args() == []
+    assert not saved.exists() and env.app.account.account.cookie_args() == []
 
 
 def test_chapters_endpoint(srv):

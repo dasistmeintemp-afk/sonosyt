@@ -9,7 +9,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Iterator, Protocol
+from typing import Protocol
+from collections.abc import Iterator
 
 from ..domain.track import Track
 
@@ -151,4 +152,4 @@ class Network(Protocol):
 class Tools(Protocol):
     def ytdlp_version(self) -> str: ...
     def latest_server_version(self) -> str | None: ...
-    def bot_protection(self) -> dict | None: ...  # the PO-token provider's {"version"}, None if none runs  # newest published server, None if unknown
+    def bot_protection(self) -> dict | None: ...  # the PO-token provider's {"version"}, None if none runs
