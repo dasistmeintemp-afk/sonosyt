@@ -7,6 +7,7 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.SharedPreferences;
+import android.content.pm.ActivityInfo;
 import android.content.pm.PackageManager;
 import android.database.Cursor;
 import android.net.Uri;
@@ -19,6 +20,8 @@ import android.view.KeyEvent;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.WindowInsets;
+import android.view.WindowInsetsController;
 import android.view.WindowManager;
 import android.view.inputmethod.EditorInfo;
 import android.webkit.JavascriptInterface;
@@ -306,6 +309,37 @@ public class MainActivity extends Activity {
         public void setVolumeStep(int step) {
             prefs.edit().putInt(PlaybackService.PREF_VOLUME_STEP,
                     Math.max(1, Math.min(10, step))).apply();
+        }
+
+        /** Video full screen: landscape, without status and navigation bar (a swipe from
+         *  the edge shows them for a moment). */
+        @JavascriptInterface
+        public void setFullscreen(final boolean on) {
+            runOnUiThread(new Runnable() {
+                @Override
+                public void run() {
+                    if (Build.VERSION.SDK_INT >= 30) {
+                        WindowInsetsController bars = getWindow().getInsetsController();
+                        if (bars != null) {
+                            if (on) {
+                                bars.setSystemBarsBehavior(
+                                        WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+                                bars.hide(WindowInsets.Type.systemBars());
+                            } else {
+                                bars.show(WindowInsets.Type.systemBars());
+                            }
+                        }
+                    } else {
+                        View decor = getWindow().getDecorView();
+                        int full = View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+                                | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY;
+                        int flags = decor.getSystemUiVisibility();
+                        decor.setSystemUiVisibility(on ? flags | full : flags & ~full);
+                    }
+                    setRequestedOrientation(on ? ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+                            : ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED);
+                }
+            });
         }
 
         /** The web UI's theme can differ from the system's: match the system bars. */
