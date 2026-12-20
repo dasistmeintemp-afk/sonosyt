@@ -12,13 +12,13 @@ import logging
 import re
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from importlib import resources
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
 from ... import __version__
 from ...application.app import Application
 from ...domain.errors import MediaError, SpeakerError, UserError
+from . import assets
 
 log = logging.getLogger(__name__)
 
@@ -221,7 +221,10 @@ class Handler(BaseHTTPRequestHandler):
             self.app.streaming.note_fetch(self.client_address[0])
             return self._live(m.group(2)) if m.group(1) == "live" else self._stream(m.group(2))
         if url.path in ("/", "/index.html"):
-            return self._index()
+            return self._send_asset(assets.page(__version__), "text/html; charset=utf-8")
+        if url.path in assets.BUNDLES:
+            folder, content_type = assets.BUNDLES[url.path]
+            return self._send_asset(assets.bundle(folder), content_type)
         route = self.gets.get(url.path)
         if route is None:
             return self._error(404, "not found")
@@ -242,11 +245,11 @@ class Handler(BaseHTTPRequestHandler):
 
     # -- web UI ------------------------------------------------------------
 
-    def _index(self) -> None:
-        body = resources.files(__package__).joinpath("web/index.html").read_bytes()
+    def _send_asset(self, body: bytes, content_type: str) -> None:
         self.send_response(200)
-        self.send_header("Content-Type", "text/html; charset=utf-8")
+        self.send_header("Content-Type", content_type)
         self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "no-cache")   # always ask; the version in the URL does the rest
         self.end_headers()
         if self.command != "HEAD":
             self.wfile.write(body)

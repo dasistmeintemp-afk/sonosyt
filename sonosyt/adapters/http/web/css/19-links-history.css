@@ -1,0 +1,8 @@
+/* ===== section links, search history ======================================================= */
+.label-link { display: inline-flex; align-items: center; gap: 2px; font: inherit; color: inherit; }
+.label-link svg { width: 24px; height: 24px; color: var(--muted); transform: rotate(-90deg); }
+.label .text-btn { font-size: .875rem; font-weight: 600; color: var(--muted); padding: 6px 2px; }
+.recent-row { display: flex; align-items: center; gap: 14px; }
+.recent-row .go { flex: 1; min-width: 0; display: flex; align-items: center; gap: 14px; min-height: 52px; text-align: left; }
+.recent-row .go svg { flex: none; width: 22px; height: 22px; color: var(--muted); }
+.recent-row .go span { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

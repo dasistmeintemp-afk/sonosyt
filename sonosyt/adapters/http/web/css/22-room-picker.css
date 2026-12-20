@@ -1,0 +1,11 @@
+/* ===== room picker ===================================================================== */
+.pick-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 2px 0 6px; }
+.pick-top .sub { white-space: normal; }
+.pick-top .pill { flex: none; white-space: nowrap; }
+#roomSheet .check { border-radius: 50%; width: 26px; height: 26px; }
+#roomSheet .room-row:not(.on) .vol { display: none; }
+#roomSheet .room-row.changed .head span:last-child::after { content: ' •'; color: var(--accent); }
+.sheet-foot { padding: 10px 16px calc(12px + env(safe-area-inset-bottom)); border-top: 1px solid var(--line); }
+.sheet-foot .pill { width: 100%; justify-content: center; height: 50px; font-size: 1rem; }
+.sheet-foot .pill:disabled { opacity: .45; }
+.sheet:has(.sheet-foot) { padding-bottom: 0; }

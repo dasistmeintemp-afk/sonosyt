@@ -25,7 +25,7 @@ sonosyt = "sonosyt.adapters.cli:main"
 include = ["sonosyt*"]
 
 [tool.setuptools.package-data]
-"sonosyt.adapters.http" = ["web/*"]
+"sonosyt.adapters.http" = ["web/*.html", "web/css/*.css", "web/js/*.js"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

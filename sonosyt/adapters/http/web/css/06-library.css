@@ -1,0 +1,3 @@
+/* ===== library ================================================================ */
+.filters { display: flex; gap: 8px; margin: 14px 0 6px; overflow-x: auto; scrollbar-width: none; }
+.filters .pill { flex: none; font-weight: 500; }

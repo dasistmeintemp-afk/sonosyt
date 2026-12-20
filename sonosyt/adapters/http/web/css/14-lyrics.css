@@ -1,0 +1,120 @@
+/* ===== lyrics =========================================================================== */
+#lyricsSheet { height: 86vh; }
+#lyricsBody { padding: 4px 22px 40vh; }
+/* ----- Weiterhören: progress on the cover */
+.thumb .progress { position: absolute; left: 8px; right: 8px; bottom: 6px; height: 4px; border-radius: 2px;
+                   background: rgba(255, 255, 255, .3); overflow: hidden; z-index: 1; }
+.thumb .progress i { display: block; height: 100%; background: var(--accent); }
+#continue .dur { bottom: 16px; }
+
+/* ----- chapter marks in the seek bar */
+#seekMarks { display: none; }
+.player.expanded #seekMarks { display: block; order: 3; position: relative; height: 30px; margin-top: -30px;
+                              pointer-events: none; margin-left: 8px; margin-right: 8px; }
+#seekMarks i { position: absolute; top: 50%; width: 2px; height: 10px; margin: -5px 0 0 -1px; border-radius: 1px;
+               background: color-mix(in srgb, var(--text) 55%, transparent); }
+#seekTip { position: absolute; bottom: 30px; transform: translateX(-50%); white-space: nowrap; max-width: 70vw;
+           overflow: hidden; text-overflow: ellipsis; padding: 6px 10px; border-radius: 10px; font-size: .8125rem;
+           font-weight: 650; background: var(--text); color: var(--bg); box-shadow: var(--shadow); }
+#seekTip[hidden] { display: none; }
+
+/* ----- the cover glows in its own colour instead of a black shadow */
+.player.expanded #art, .player.expanded #noart, .player.expanded.video #npVideo {
+  box-shadow: 0 22px 60px -8px rgb(var(--tint) / .75), 0 8px 24px rgba(0, 0, 0, .28); }
+:root[data-theme="light"] .player.expanded #art { box-shadow: 0 22px 50px -10px rgb(var(--tint) / .6), 0 6px 18px rgba(0, 0, 0, .12); }
+
+/* ----- ambient background: the cover's colours drift slowly */
+.player.expanded #npBg { animation: ambient 26s ease-in-out infinite alternate; }
+@keyframes ambient {
+  0% { transform: scale(1.15) rotate(0deg) translate(0, 0); }
+  50% { transform: scale(1.35) rotate(7deg) translate(4%, -3%); }
+  100% { transform: scale(1.25) rotate(-6deg) translate(-4%, 3%); }
+}
+
+/* ----- lyrics in place of the cover */
+#npLyricsView { display: none; }
+.player.expanded.lyrics-mode #art, .player.expanded.lyrics-mode #noart,
+.player.expanded.lyrics-mode #npVideo { display: none !important; }
+.player.expanded.lyrics-mode #npLyricsView { display: block; order: 1; position: relative; margin: auto 0 0; }
+#npLyricsView #lyricsBody { height: min(46vh, 380px); overflow-y: auto; padding: 30% 4px 30%;
+    -webkit-mask-image: linear-gradient(transparent, #000 18%, #000 82%, transparent);
+    mask-image: linear-gradient(transparent, #000 18%, #000 82%, transparent); scrollbar-width: none; }
+#npLyricsView .lyric { display: block; width: 100%; text-align: left; font-size: 1.5rem; font-weight: 800;
+                       line-height: 1.3; padding: 6px 0; color: color-mix(in srgb, var(--text) 38%, transparent);
+                       transition: color .3s, transform .3s; transform-origin: left center; }
+#npLyricsView .lyric.on { color: var(--text); transform: scale(1.03); }
+#npLyricsView .lyric.past { color: color-mix(in srgb, var(--text) 55%, transparent); }
+#npLyricsView .credit, #npLyricsView .hint { font-size: .8125rem; color: var(--muted); padding-top: 16px; }
+#npLyricsClose { position: absolute; top: -6px; right: -6px; z-index: 2;
+                 background: color-mix(in srgb, var(--bg) 40%, transparent); }
+#npLyrics[aria-pressed="true"] { color: var(--accent); }
+
+/* ----- swipe on list rows */
+.tracklist:not(.rail):not(.quick) > .track { position: relative; touch-action: pan-y; }
+.tracklist > .track > * { transition: transform .25s var(--ease); }
+.tracklist > .track.swiping > * { transition: none; }
+.tracklist > .track > * { transform: translateX(var(--dx, 0px)); }
+.tracklist > .track.swiping { overflow: hidden; border-radius: 12px; }
+.tracklist > .track.swiping::before { content: 'Als Nächstes'; position: absolute; inset: 0; display: flex;
+    align-items: center; justify-content: flex-end; padding: 0 18px; font-weight: 750; font-size: .875rem;
+    color: #fff; background: color-mix(in srgb, var(--accent) 70%, #000); opacity: .35; transition: opacity .15s; }
+.tracklist > .track.swiping[data-swipe="next"]::before { opacity: 1; }
+.tracklist > .track.swiping[data-swipe="fav"]::before {
+    content: '★ Favorit'; justify-content: flex-start; background: #a16207; opacity: 1; }
+
+/* ----- small animations */
+#toggle.morph svg:not(.ring) { animation: morph .28s var(--ease); }
+@keyframes morph { 0% { transform: scale(.6) rotate(-30deg); opacity: .3; } 100% { transform: none; opacity: 1; } }
+#npStar.burst svg { animation: burst .45s var(--ease); }
+@keyframes burst { 0% { transform: scale(1); } 35% { transform: scale(1.45); } 70% { transform: scale(.9); } 100% { transform: scale(1); } }
+.tracklist > .appear { animation: rise .32s var(--ease) both; animation-delay: calc(var(--i, 0) * 28ms); }
+
+/* ----- tablet / computer: the player as a column on the right */
+body.docked { padding-right: 400px; }
+body.docked .tabs { right: 400px; }
+body.docked .player.expanded { left: auto; right: 0; width: 400px; z-index: 8;
+                               border-left: 1px solid var(--line); }
+body.docked #npBg { position: absolute; }
+body.docked #npClose { visibility: hidden; }
+body.docked #toast { left: calc(50% - 200px); }
+
+@media (prefers-reduced-motion: reduce) {
+  .player.expanded #npBg, #toggle.morph svg, #npStar.burst svg, .tracklist > .appear { animation: none; }
+}
+
+/* full-screen player: what comes next, in the space above the bottom bar */
+#npNext { display: none; }
+.player.expanded #npNext:not([hidden]) { order: 7; display: flex; align-items: center; gap: 12px; width: 100%;
+    margin-top: 18px; padding: 10px 12px; border-radius: 14px; text-align: left;
+    background: color-mix(in srgb, var(--text) 8%, transparent); }
+#npNext .next-thumb { width: 44px; height: 44px; border-radius: 8px; flex: none; background: var(--soft) center / cover; }
+#npNext .next-text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+#npNext small { font-size: .75rem; color: var(--muted); font-weight: 600; letter-spacing: .02em; }
+#npNext b { font-size: .9375rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#npNext svg { width: 22px; height: 22px; flex: none; opacity: .7; }
+.player.expanded #npBar { order: 8; }
+@media (max-height: 720px) { .player.expanded #npNext:not([hidden]) { margin-top: 8px; padding: 6px 10px; } }
+@media (max-height: 660px) {   /* small phones: everything fits without scrolling */
+  .player.expanded #npNext:not([hidden]) { display: none; }
+  .player.expanded #art, .player.expanded #noart, .player.expanded.video #npVideo { max-width: 80%; align-self: center; }
+  .player.expanded #npChapter { margin-top: 6px; padding: 5px 10px; }
+}
+#npChapter { grid-column: 1 / -1; display: flex; align-items: center; gap: 8px; margin-top: 10px; min-width: 0;
+             padding: 7px 12px; border-radius: 12px; font-size: .875rem; font-weight: 600; text-align: left;
+             background: color-mix(in srgb, var(--text) 9%, transparent); justify-self: start; max-width: 100%; }
+#npChapter[hidden] { display: none; }
+#npChapter svg { width: 18px; height: 18px; flex: none; opacity: .8; }
+#npChapter span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.chapter-list { list-style: none; margin: 0; padding: 0 0 24px; }
+.chapter-list button { display: flex; align-items: baseline; gap: 14px; width: 100%; padding: 12px 4px;
+                       text-align: left; border-bottom: 1px solid var(--line); }
+.chapter-list time { flex: none; width: 58px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.chapter-list .now { color: var(--accent); font-weight: 750; }
+.lyric { display: block; width: 100%; text-align: left; font-size: 1.375rem; font-weight: 750;
+         letter-spacing: -.01em; line-height: 1.35; padding: 6px 0; color: var(--muted);
+         opacity: .55; transition: color .25s, opacity .25s, transform .25s var(--ease); }
+.lyric.on { color: var(--text); opacity: 1; }
+.lyric.past { opacity: .4; }
+.lyric:empty::before { content: '♪'; }
+.lyrics-plain { white-space: pre-line; font-size: 1.125rem; line-height: 1.6; padding-top: 6px; }
+.credit { color: var(--muted); font-size: .75rem; margin-top: 18px; }

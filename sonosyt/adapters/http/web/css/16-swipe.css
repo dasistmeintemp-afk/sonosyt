@@ -1,0 +1,5 @@
+/* ===== swipe feedback ====================================================================== */
+.player .now, #art, #noart { transition: transform .2s var(--ease), opacity .2s; }
+.player.nudge-left .now, .player.expanded.nudge-left #art { transform: translateX(-24px); opacity: .6; }
+.player.nudge-right .now, .player.expanded.nudge-right #art { transform: translateX(24px); opacity: .6; }
+.player.expanded .now { transform: none !important; opacity: 1 !important; }

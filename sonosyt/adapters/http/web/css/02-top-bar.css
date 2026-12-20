@@ -1,0 +1,36 @@
+/* ===== top bar ============================================================= */
+.top { position: sticky; top: 0; z-index: 5; margin: 0 -16px; padding: 8px 16px 10px;
+       padding-top: calc(8px + env(safe-area-inset-top));
+       background: color-mix(in srgb, var(--bg) 82%, transparent);
+       -webkit-backdrop-filter: blur(18px) saturate(1.4); backdrop-filter: blur(18px) saturate(1.4); }
+.bar { display: flex; gap: 4px; align-items: center; min-height: 44px; }
+.room { flex: 0 1 auto; min-width: 0; position: relative; display: flex; align-items: center; gap: 8px;
+        background: var(--soft); border-radius: 999px; padding: 0 12px 0 10px; height: 38px;
+        margin-right: auto; }
+.room > svg:first-child { flex: none; width: 18px; height: 18px; color: var(--accent); }
+.room select { flex: 1; min-width: 0; appearance: none; border: 0; background: none; height: 100%;
+               font-weight: 600; font-size: .9375rem; outline: none; text-overflow: ellipsis;
+               padding-right: 2px; }
+.room select option { background: var(--raised); color: var(--text); }
+.room .chev { flex: none; width: 18px; height: 18px; color: var(--muted); }
+.icon-btn { flex: none; width: 44px; height: 44px; border-radius: 50%; display: grid;
+            place-items: center; color: var(--muted); }
+.icon-btn:active { background: var(--soft); }
+.search { display: flex; align-items: center; gap: 10px; background: var(--soft);
+          border-radius: 12px; padding: 0 4px 0 14px; height: 48px; margin-top: 8px;
+          border: 1.5px solid transparent; }
+.search:focus-within { border-color: var(--accent); background: var(--card); }
+.search > svg { flex: none; width: 22px; height: 22px; color: var(--muted); }
+.search input { flex: 1; min-width: 0; border: 0; background: none; outline: none; height: 100%;
+                font-size: 1rem; }
+.search input::placeholder { color: var(--muted); }
+.search input::-webkit-search-cancel-button { display: none; }
+body:not([data-tab=search]) #form { display: none; }
+.suggest { position: absolute; left: 16px; right: 16px; top: calc(100% - 6px); z-index: 6;
+           background: var(--raised); border-radius: 14px; box-shadow: var(--shadow);
+           overflow: hidden; border: 1px solid var(--line); }
+.suggestion { display: flex; align-items: center; gap: 14px; width: 100%; text-align: left;
+              padding: 0 16px; min-height: 48px; }
+.suggestion:active { background: var(--soft); }
+.suggestion svg { flex: none; width: 20px; height: 20px; color: var(--muted); }
+.suggestion span { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

@@ -1,0 +1,17 @@
+/* ===== bottom navigation ============================================================ */
+.tabs { position: fixed; left: 0; right: 0; bottom: 0; z-index: 9; display: flex; justify-content: center;
+        height: calc(var(--nav-h) + env(safe-area-inset-bottom)); padding-bottom: env(safe-area-inset-bottom);
+        background: color-mix(in srgb, var(--bg) 96%, transparent);
+        -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px); border-top: 1px solid var(--line); }
+/* Content fades out behind the mini player instead of peeking through the gap. */
+.tabs::before { content: ''; position: absolute; left: 0; right: 0; bottom: 100%; pointer-events: none;
+                height: calc(var(--mini-h) + 28px);
+                background: linear-gradient(to bottom, transparent, var(--bg) 70%); }
+.tabs button { flex: 1; max-width: 200px; display: flex; flex-direction: column; align-items: center;
+               justify-content: center; gap: 3px; color: var(--muted); font-size: .75rem; font-weight: 600; }
+.tabs button svg { width: 25px; height: 25px; transition: transform .15s var(--ease); }
+.tabs button[aria-current=page] { color: var(--text); }
+.tabs button[aria-current=page] svg { transform: scale(1.08); }
+.tabs button:not([aria-current=page]) svg { opacity: .8; }
+.tabs button[data-tab=search][aria-current=page] svg path { stroke: currentColor; stroke-width: .9; }
+.tabs button:active svg { transform: scale(.9); }

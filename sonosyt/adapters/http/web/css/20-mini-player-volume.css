@@ -1,0 +1,12 @@
+/* ===== mini player volume ==================================================================== */
+:root { --mini-h: 104px; }
+.player:not(.expanded) .volume { display: flex; margin-top: 6px; padding: 0 2px 4px 2px; height: 30px; }
+.player:not(.expanded) .volume .queue-btn { display: none; }
+.player:not(.expanded) #muteBtn { width: 34px; height: 34px; margin: 0 -4px 0 -6px; }
+.player:not(.expanded) .volume svg { width: 20px; height: 20px; }
+.player:not(.expanded) input[type=range]::-webkit-slider-runnable-track {
+  background: linear-gradient(to right, var(--on-tint) var(--fill),
+              color-mix(in srgb, var(--on-tint) 22%, transparent) var(--fill)); }
+.player:not(.expanded) input[type=range]::-webkit-slider-thumb { background: var(--on-tint); }
+.player:not(.expanded) #volNum { color: var(--muted); }
+.player:not(.expanded) #miniBar { display: none; }

@@ -1,0 +1,30 @@
+/* ===== player: modes, star, bottom bar, mini group button =================================== */
+.mini-only { display: grid; }
+.player:not(.expanded) .np-only { display: none !important; }
+.player.expanded .mini-only { display: none !important; }
+#miniGroup { position: relative; }
+#miniGroup svg { width: 22px; height: 22px; }
+.badge { position: absolute; top: 4px; right: 2px; min-width: 16px; height: 16px; border-radius: 8px;
+         padding: 0 4px; font-size: .6875rem; font-weight: 700; line-height: 16px; text-align: center;
+         background: var(--on-tint); color: color-mix(in srgb, rgb(var(--tint)) 70%, #000); }
+.player.expanded #nowMeta { display: grid; grid-template-columns: 1fr auto; column-gap: 8px; align-items: center; }
+.player.expanded #nowMeta .title, .player.expanded #nowMeta .sub { grid-column: 1; }
+.player.expanded #npStar { grid-column: 2; grid-row: 1 / span 2; color: var(--muted); }
+.player.expanded #npStar[aria-pressed=true] { color: var(--accent); }
+.player.expanded .transport { justify-content: space-between; gap: 0; }
+.player.expanded .transport .mode { width: 48px; height: 48px; color: var(--muted); }
+.player.expanded .transport .mode svg { width: 26px; height: 26px; }
+.player.expanded .transport .mode[aria-pressed=true] { color: var(--accent); }
+.player.expanded .transport .mode:disabled { opacity: .3; }
+.player.expanded .queue-btn { display: none; }
+#dur { cursor: pointer; }
+.player.expanded #npBar { order: 7; align-items: center; justify-content: space-between; gap: 8px;
+                          margin-top: auto; padding-top: 18px; }
+#npBar .icon-btn { color: var(--text); }
+#npRoomsBtn { display: flex; align-items: center; gap: 8px; min-width: 0; max-width: 60%; height: 44px;
+              padding: 0 16px; border-radius: 22px; font-weight: 650;
+              background: color-mix(in srgb, var(--text) 10%, transparent); }
+#npRoomsBtn span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#npRoomsBtn svg { flex: none; width: 20px; height: 20px; }
+#npRoom { flex: 1; min-width: 0; text-align: center; line-height: 1.2; }
+.player.expanded #art, .player.expanded #noart, .player.expanded.video #npVideo { margin-top: 10px; }

@@ -1,0 +1,19 @@
+/* ===== alarms ============================================================================ */
+.alarm-row { display: flex; align-items: center; gap: 12px; padding: 8px 0; }
+.alarm-row .open { flex: 1; min-width: 0; text-align: left; }
+.alarm-row .when { font-size: 1.75rem; font-weight: 750; letter-spacing: -.02em;
+                   font-variant-numeric: tabular-nums; line-height: 1.1; }
+.alarm-row.off .when, .alarm-row.off .sub { opacity: .45; }
+.time-input { display: block; width: 100%; font-size: 3rem; font-weight: 800; text-align: center;
+              letter-spacing: -.02em; background: var(--soft); border: 0; border-radius: 16px;
+              padding: 10px; margin: 6px 0 12px; color: var(--text); font-variant-numeric: tabular-nums; }
+.days { display: flex; gap: 6px; justify-content: space-between; }
+.days button { flex: 1; height: 42px; border-radius: 12px; background: var(--soft); font-weight: 650;
+               font-size: .875rem; }
+.days button[aria-pressed=true] { background: var(--accent); color: var(--accent-text); }
+.days-hint { color: var(--muted); font-size: .8125rem; margin: 6px 2px 4px; }
+.set select { flex: none; max-width: 58%; height: 40px; border-radius: 10px; border: 0; padding: 0 10px;
+              background: var(--soft); color: var(--text); font-weight: 600; }
+.set select option { background: var(--raised); }
+.set input[type=range] { flex: 1; max-width: 50%; }
+.editor-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 18px; }

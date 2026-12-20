@@ -1,0 +1,179 @@
+// ---- track rows ---------------------------------------------------------------------
+
+function trackRow(t) {
+  const li = el('li', 'track');
+  li.dataset.id = t.id;
+  const main = el('button', 'main');
+  main.setAttribute('aria-label', `${songTitle(t)} abspielen`);
+  const thumb = el('div', 'thumb' + (t.song || isTopic(t) ? ' square' : ''));
+  thumb.append(...thumbParts(t));
+  const meta = el('div', 'meta');
+  const sub = el('div', 'sub');
+  if (isFavorite(t.id)) { const mark = el('span', 'fav'); mark.append(icon('star')); sub.append(mark); }
+  sub.append(artistOf(t));
+  meta.append(el('div', 'title', songTitle(t)), sub);
+  main.append(thumb, meta);
+  main.onclick = () => play([t.id], settings.tap === 'queue' ? 'queue' : 'now', li);
+  const add = el('button', 'icon-btn');
+  add.setAttribute('aria-label', `${t.title} zur Warteschlange hinzufügen`);
+  add.append(icon('plus'));
+  add.onclick = () => play([t.id], 'queue', li);
+  const more = el('button', 'icon-btn');
+  more.setAttribute('aria-label', `Weitere Aktionen für ${t.title}`);
+  more.append(icon('more'));
+  more.onclick = () => openMenu(t, li);
+  li.append(main, add, more);
+  return li;
+}
+
+// Cards are square: a sharper (wide) picture, cropped to its middle.
+function thumbParts(t, big) {
+  const img = el('img'); img.alt = ''; img.loading = 'lazy';
+  img.src = big ? `https://i.ytimg.com/vi/${t.id}/hq720.jpg` : thumbUrl(t.id);
+  img.onerror = () => { if (big && !img.dataset.small) { img.dataset.small = 1; img.src = thumbUrl(t.id); } else img.remove(); };
+  const parts = [img, el('div', 'veil')];
+  if (t.live) parts.push(el('span', 'dur live', 'LIVE'));
+  else if (t.duration) parts.push(el('span', 'dur', fmt(t.duration)));
+  return parts;
+}
+
+// Compact card for the home rails: cover on top, title below.
+function trackCard(t) {
+  const li = el('li', 'track card');
+  li.dataset.id = t.id;
+  const main = el('button', 'main');
+  main.setAttribute('aria-label', `${songTitle(t)} abspielen`);
+  const thumb = el('div', 'thumb');
+  thumb.append(...thumbParts(t, true));
+  main.append(thumb);
+  main.onclick = () => play([t.id], settings.tap === 'queue' ? 'queue' : 'now', li);
+  const foot = el('div', 'foot');
+  const meta = el('div', 'meta');
+  meta.append(el('div', 'title', songTitle(t)), el('div', 'sub', artistOf(t)));
+  const more = el('button', 'icon-btn');
+  more.setAttribute('aria-label', `Weitere Aktionen für ${t.title}`);
+  more.append(icon('more'));
+  more.onclick = () => openMenu(t, li);
+  foot.append(meta, more);
+  li.append(main, foot);
+  return li;
+}
+
+// A search split up as a music app does it: the artist as top hit, then songs, then videos.
+function sectionHead(text) { return el('li', 'section-head', text); }
+
+function topHit(term) {
+  const songs = results.filter((t) => t.song || isTopic(t));
+  if (!songs.length) return null;
+  const name = artistOf(songs[0]), want = textKey(term), have = textKey(name);
+  if (have.length < 3 || !(want.includes(have) || have.includes(want))) return null;
+  const li = el('li', 'top-hit');
+  const open = el('button', 'top-main');
+  open.append(el('span', 'avatar', name.slice(0, 1).toUpperCase()));
+  const text = el('span', 'top-text');
+  text.append(el('b', '', name), el('small', '', 'Künstler'));
+  open.append(text);
+  open.onclick = () => openArtist(name);
+  const go = el('button', 'pill primary', 'Ansehen');
+  go.onclick = () => openArtist(name);
+  li.append(open, go);
+  return li;
+}
+
+function renderResults() {
+  const split = view.kind === 'search' && musicOnly() && !isUrl(view.term || '');
+  const songs = split ? results.filter((t) => t.song || isTopic(t)) : [];
+  const videos = split ? results.filter((t) => !(t.song || isTopic(t))) : results;
+  if (split && songs.length && videos.length) {
+    const top = topHit(view.term);
+    $('results').replaceChildren(...(top ? [top] : []), sectionHead('Songs'), ...songs.map(trackRow),
+                                 sectionHead('Videos und Sets'), ...videos.map(trackRow));
+  } else {
+    $('results').replaceChildren(...results.map(trackRow));
+  }
+  // rows come in one after another
+  [...$('results').children].slice(0, 14).forEach((li, i) => { li.style.setProperty('--i', i); li.classList.add('appear'); });
+  $('more').hidden = !(view.kind === 'search' && !view.more);
+  $('savePlaylist').hidden = !(view.kind === 'search' && isUrl(view.term || '') && results.length > 1);
+  if (view.kind === 'playlist') {
+    $('count').textContent = view.name;
+    paintHero();
+    $('all').hidden = $('shuffleAll').hidden = !results.length;
+    $('emptyList').hidden = results.length > 0;
+  } else {
+    $('emptyList').hidden = true;
+  }
+  markCurrent();
+}
+
+function markCurrent() {
+  const playing = isPlaying();
+  document.querySelectorAll('.tracklist .track:not(.skel-card)').forEach((li) => {
+    if (!li.querySelector('.veil')) return;
+    const current = !!status && status.video_id === li.dataset.id;
+    li.classList.toggle('current', current);
+    li.classList.toggle('paused', current && !playing);
+    const veil = li.querySelector('.veil');
+    if (li.classList.contains('busy')) {
+      if (!veil.querySelector('.spinner')) veil.replaceChildren(el('div', 'spinner'));
+    } else if (current) {
+      if (!veil.querySelector('.eq')) {
+        const eq = el('div', 'eq'); eq.append(el('i'), el('i'), el('i'));
+        veil.replaceChildren(eq);
+      }
+    } else {
+      veil.replaceChildren();
+    }
+  });
+}
+
+$('more').onclick = async () => {
+  const term = view.term;
+  $('more').disabled = true;
+  $('more').textContent = 'Lädt …';
+  try {
+    const found = await api('/api/search?limit=25&q=' + encodeURIComponent(term) + (musicOnly() ? '&music=1' : ''));
+    if (view.kind === 'search' && view.term === term) {
+      results = found;
+      view.more = true;
+      paintHero();
+      renderResults();
+    }
+  } catch (e) { toast(e.message, true); }
+  $('more').disabled = false;
+  $('more').textContent = 'Mehr anzeigen';
+};
+
+// Asks for a playlist name in the sheet, then stores these tracks under it.
+function saveAsPlaylist(ids, heading) {
+  if (!ids.length) return toast('Hier ist nichts zum Speichern.', true);
+  $('menuTitle').textContent = heading;
+  $('menuItems').hidden = true;
+  $('plChooser').hidden = false;
+  $('plLabel').textContent = 'Name der neuen Playlist';
+  $('plChoices').replaceChildren();
+  $('plName').value = '';
+  $('plForm').onsubmit = async (e) => {
+    e.preventDefault();
+    const name = $('plName').value.trim();
+    if (!name) return;
+    closeSheet();
+    try {
+      applyLibrary(await api('/api/playlist', {name, op: 'set', ids}));
+      toast(`Playlist „${name}“ gespeichert (${ids.length} Titel)`);
+    } catch (err) { toast(err.message, true); }
+  };
+  openSheet('menuSheet');
+  setTimeout(() => $('plName').focus(), 250);
+}
+$('savePlaylist').onclick = () => saveAsPlaylist(results.map((t) => t.id), 'YouTube-Playlist speichern');
+
+$('all').onclick = () => play(results.map((t) => t.id), 'now');
+$('shuffleAll').onclick = () => {
+  const ids = results.map((t) => t.id);
+  for (let i = ids.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [ids[i], ids[j]] = [ids[j], ids[i]];
+  }
+  play(ids, 'now');
+};

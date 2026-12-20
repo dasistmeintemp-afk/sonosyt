@@ -1,0 +1,15 @@
+/* ===== results / detail hero ===================================================== */
+.hero { display: flex; align-items: flex-end; gap: 16px; margin: 14px 0 6px; }
+.hero-art { flex: none; width: 128px; }
+.hero-art .mosaic, .hero-art img { width: 128px; border-radius: var(--radius); box-shadow: var(--shadow); }
+.hero-art img { aspect-ratio: 1; object-fit: cover; display: block; }
+.hero-art .artist-art { width: 128px; aspect-ratio: 1; border-radius: 50%; display: grid; place-items: center;
+                        font-size: 3.5rem; font-weight: 850; color: #fff; box-shadow: var(--shadow);
+                        background: linear-gradient(135deg, var(--accent), color-mix(in srgb, var(--accent) 35%, #000)); }
+.hero-text { min-width: 0; flex: 1; }
+.hero-text h1 { font-size: 1.625rem; font-weight: 800; letter-spacing: -.02em; line-height: 1.15;
+                margin: 0; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical;
+                overflow: hidden; }
+.hero-text p { margin: 4px 0 0; color: var(--muted); font-size: .9375rem; }
+.actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0 10px; }
+#more { display: flex; margin: 16px auto 0; }

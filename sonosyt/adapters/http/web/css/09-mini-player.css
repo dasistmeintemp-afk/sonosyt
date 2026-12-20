@@ -1,0 +1,44 @@
+/* ===== mini player =================================================================== */
+.player:not(.expanded) { background: color-mix(in srgb, var(--mini-bg) 80%, transparent) !important;
+                         -webkit-backdrop-filter: blur(22px) saturate(1.6); backdrop-filter: blur(22px) saturate(1.6); }
+.player { position: fixed; left: 8px; right: 8px; z-index: 10;
+          bottom: calc(var(--nav-h) + 6px + env(safe-area-inset-bottom));
+          max-width: 744px; margin: 0 auto; border-radius: 14px; overflow: hidden;
+          background: var(--mini-bg); color: var(--on-tint); box-shadow: var(--shadow);
+          transition: background-color .5s; }
+.player.idle:not(.expanded) { display: none; }
+.player .inner { position: relative; padding: 8px 6px 8px 8px; }
+.player:not(.expanded) { --muted: color-mix(in srgb, var(--on-tint) 70%, transparent); }
+.player:not(.expanded) #seek, .player:not(.expanded) .times,
+.player:not(.expanded) [data-action=previous] { display: none; }
+#miniBar { position: absolute; left: 10px; right: 10px; bottom: 0; height: 2px; border-radius: 1px;
+           background: color-mix(in srgb, var(--on-tint) 22%, transparent); overflow: hidden; }
+#miniBar i { display: block; height: 100%; width: 0; background: var(--on-tint); }
+.player.expanded #miniBar { display: none; }
+.now { display: flex; align-items: center; gap: 12px; }
+/* mini player: how far the track has got, as a ring around the play button */
+#toggle { position: relative; }
+#toggle svg.ring { position: absolute; inset: 0; width: 100%; height: 100%; transform: rotate(-90deg);
+                   pointer-events: none; overflow: visible; }
+.ring circle { fill: none; stroke-width: 2.5; }
+.ring-track { stroke: color-mix(in srgb, var(--on-tint) 22%, transparent); }
+.ring-fill { stroke: var(--on-tint); stroke-linecap: round; stroke-dasharray: 100; stroke-dashoffset: 100;
+             transition: stroke-dashoffset 1s linear; }
+.ring.jump .ring-fill { transition: none; }
+.ring.endless .ring-fill { stroke-dashoffset: 0; opacity: .5; }
+.player.expanded #nowSub .left { display: none; }
+#nowSub .left { font-variant-numeric: tabular-nums; }
+.player.expanded #toggle svg.ring, .player.idle #toggle svg.ring { display: none; }
+.now img, .now .noart { flex: none; width: 46px; height: 46px; border-radius: 8px; object-fit: cover;
+                        background: color-mix(in srgb, var(--on-tint) 12%, transparent); }
+.now .noart { display: grid; place-items: center; color: var(--muted); }
+.now .meta { flex: 1; }
+.now .title { -webkit-line-clamp: 1; font-size: .9375rem; }
+.now .sub { color: var(--muted); }
+.transport { display: flex; align-items: center; gap: 0; flex: none; }
+.transport button { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; }
+.transport button:active { background: color-mix(in srgb, var(--on-tint) 14%, transparent); }
+.transport #toggle svg { width: 30px; height: 30px; }
+.player:not(.expanded) .transport #toggle svg:not(.ring) { width: 24px; height: 24px; }
+.player .transport #toggle svg.ring { width: 100%; height: 100%; }
+#nowMeta, #art, #noart { cursor: pointer; }

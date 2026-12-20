@@ -1,0 +1,29 @@
+/* ===== rooms tab ========================================================================= */
+.title-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.room-card { background: var(--card); border-radius: 18px; padding: 14px 14px 10px; margin-top: 12px;
+             border: 1.5px solid transparent; transition: border-color .2s; position: relative; overflow: hidden;
+             isolation: isolate; }
+.room-card.has-cover::before { content: ''; position: absolute; inset: -30px; z-index: -1;
+    background: var(--cover) center / cover; filter: blur(34px) saturate(1.5); opacity: .42; }
+.room-card.has-cover::after { content: ''; position: absolute; inset: 0; z-index: -1;
+    background: linear-gradient(180deg, transparent, color-mix(in srgb, var(--card) 55%, transparent)); }
+.room-card.selected { border-color: color-mix(in srgb, var(--accent) 70%, transparent); }
+.room-card .rc-head { display: flex; align-items: center; gap: 8px; }
+.room-card .rc-name { flex: 1; min-width: 0; text-align: left; font-size: 1.125rem; font-weight: 750; }
+.room-card .rc-name small { display: block; font-size: .8125rem; font-weight: 500; color: var(--muted);
+                            white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.room-card .rc-now { display: flex; align-items: center; gap: 12px; margin-top: 10px; width: 100%; text-align: left; }
+.room-card .rc-art { flex: none; width: 56px; height: 56px; border-radius: 10px; overflow: hidden;
+                     background: var(--soft); display: grid; place-items: center; color: var(--muted); }
+.room-card .rc-art img { width: 100%; height: 100%; object-fit: cover; }
+.room-card .rc-meta { flex: 1; min-width: 0; }
+.room-card .rc-meta .title { -webkit-line-clamp: 1; }
+.room-card .rc-play { flex: none; width: 46px; height: 46px; border-radius: 50%; display: grid; place-items: center;
+                      background: var(--text); color: var(--bg); }
+.room-card .rc-play svg { width: 26px; height: 26px; }
+.room-card .rc-play:disabled { background: var(--soft); color: var(--muted); }
+.room-card .rc-vol { display: flex; align-items: center; gap: 10px; margin-top: 8px; }
+.room-card .rc-vol svg { flex: none; width: 20px; height: 20px; color: var(--muted); }
+.room-card .rc-vol output { width: 2.2em; text-align: right; color: var(--muted); font-size: .875rem;
+                            font-variant-numeric: tabular-nums; }
+.room-card.offline { opacity: .55; }
