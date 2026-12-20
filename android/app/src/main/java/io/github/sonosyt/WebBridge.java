@@ -31,6 +31,9 @@ final class WebBridge {
 
         /** Whether a video shows: leaving the app then turns it into picture-in-picture. */
         void setVideoShowing(boolean showing);
+
+        /** Whether the music plays: the play/pause button of picture-in-picture follows it. */
+        void setVideoPlaying(boolean playing);
     }
 
     private final Activity activity;
@@ -130,6 +133,17 @@ final class WebBridge {
             @Override
             public void run() {
                 host.setVideoShowing(showing);
+            }
+        });
+    }
+
+    /** The music plays (or not), for the buttons of the picture-in-picture window. */
+    @JavascriptInterface
+    public void setVideoPlaying(final boolean playing) {
+        onMain(new Runnable() {
+            @Override
+            public void run() {
+                host.setVideoPlaying(playing);
             }
         });
     }

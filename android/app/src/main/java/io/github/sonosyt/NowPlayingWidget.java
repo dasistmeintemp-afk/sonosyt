@@ -62,7 +62,8 @@ public class NowPlayingWidget extends AppWidgetProvider {
         manager.updateAppWidget(ids, views);
     }
 
-    private static PendingIntent command(Context context, String action, int requestCode) {
+    /** A tap that sends a command to the PlaybackService (also used by picture-in-picture). */
+    static PendingIntent command(Context context, String action, int requestCode) {
         Intent intent = new Intent(context, PlaybackService.class).setAction(action);
         return PendingIntent.getForegroundService(context, requestCode, intent,
                 PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);

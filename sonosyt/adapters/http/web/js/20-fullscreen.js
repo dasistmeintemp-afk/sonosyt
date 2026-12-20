@@ -37,7 +37,7 @@ document.addEventListener('fullscreenchange', () => {
 // screen) and they fade out again after a few seconds; a tap beside them hides them.
 
 const SHOWN_FOR = 3000;
-let controls = null, hideTimer = null, dragging = false;
+let controls = null, hideTimer = null, dragging = false, reportedPlaying = null;
 
 function videoButton(id, name, label, action) {
   const b = el('button', 'vc-btn');
@@ -100,6 +100,7 @@ export function paintVideoControls() {
   if (!controls) return;
   const s = state.status;
   const playing = isPlaying();
+  if (playing !== reportedPlaying) { reportedPlaying = playing; bridge('setVideoPlaying', playing); }
   controls.querySelector('#vcPlay use').setAttribute('href', playing ? '#i-pause' : '#i-play');
   controls.querySelector('#vcPlay').setAttribute('aria-label', playing ? 'Pause' : 'Wiedergabe');
   const full = isFullscreen();
@@ -116,8 +117,11 @@ export function paintVideoControls() {
   }
 }
 
+// In the portrait player the controls below the video are enough: a tap goes full screen.
+const cinema = window.matchMedia('(orientation: landscape) and (max-height: 520px)');
 $('npVideo').addEventListener('click', (e) => {
   if (e.target.closest('.vc-btn, #vcSeek')) return;
+  if (!isFullscreen() && !cinema.matches) return setFullscreen(true);
   showControls(!(controls && controls.classList.contains('show')));
 });
 

@@ -2,6 +2,8 @@ package io.github.sonosyt;
 
 import android.app.Activity;
 import android.app.PictureInPictureParams;
+import android.app.RemoteAction;
+import android.graphics.drawable.Icon;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.content.SharedPreferences;
@@ -49,6 +51,8 @@ public class MainActivity extends Activity
     private ValueCallback<Uri[]> pendingFile;
     /** The page shows a playing video: leaving the app makes it picture-in-picture. */
     private boolean videoShowing;
+    /** The music plays: picture-in-picture then offers pause, otherwise play. */
+    private boolean videoPlaying = true;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -100,15 +104,13 @@ public class MainActivity extends Activity
         }
     }
 
+    // Paused only once the app is out of sight (onStop), not already in onPause: in
+    // picture-in-picture the app is paused but its video must keep playing.
     @Override
-    protected void onPause() {
-        if (isInPictureInPictureMode()) {   // the video keeps playing in its small window
-            super.onPause();
-            return;
-        }
-        web.onPause(); // stops the video and page activity while the app is not in front
+    protected void onStop() {
+        web.onPause(); // stops the video and page activity while the app is not seen
         retry.removeCallbacks(reconnect); // no retries in the background; onResume resumes them
-        super.onPause();
+        super.onStop();
     }
 
     @Override
@@ -180,13 +182,45 @@ public class MainActivity extends Activity
     @Override
     public void setVideoShowing(boolean showing) {
         videoShowing = showing;
-        if (Build.VERSION.SDK_INT >= 31) {   // Android 12+: goes into the small window by itself
-            setPictureInPictureParams(pictureInPicture().setAutoEnterEnabled(showing).build());
+        updatePictureInPicture();
+    }
+
+    @Override
+    public void setVideoPlaying(boolean playing) {
+        if (playing == videoPlaying) {
+            return;
+        }
+        videoPlaying = playing;
+        updatePictureInPicture();
+    }
+
+    private void updatePictureInPicture() {
+        try {
+            setPictureInPictureParams(pictureInPicture().build());
+        } catch (IllegalStateException | IllegalArgumentException ignored) { // not offered on this phone
         }
     }
 
+    /** 16:9 with previous / play-pause / next; on Android 12+ entered by itself while a video shows. */
     private PictureInPictureParams.Builder pictureInPicture() {
-        return new PictureInPictureParams.Builder().setAspectRatio(new Rational(16, 9));
+        java.util.List<RemoteAction> actions = new java.util.ArrayList<>();
+        actions.add(pipAction(R.drawable.ic_prev, "Zurück", PlaybackService.ACTION_PREVIOUS, 21));
+        actions.add(videoPlaying
+                ? pipAction(R.drawable.ic_pause, "Pause", PlaybackService.ACTION_PAUSE, 22)
+                : pipAction(R.drawable.ic_play, "Wiedergabe", PlaybackService.ACTION_PLAY, 22));
+        actions.add(pipAction(R.drawable.ic_next, "Weiter", PlaybackService.ACTION_NEXT, 23));
+        PictureInPictureParams.Builder params = new PictureInPictureParams.Builder()
+                .setAspectRatio(new Rational(16, 9))
+                .setActions(actions);
+        if (Build.VERSION.SDK_INT >= 31) {
+            params.setAutoEnterEnabled(videoShowing);
+        }
+        return params;
+    }
+
+    private RemoteAction pipAction(int icon, String label, String action, int requestCode) {
+        return new RemoteAction(Icon.createWithResource(this, icon), label, label,
+                NowPlayingWidget.command(this, action, requestCode));
     }
 
     @Override

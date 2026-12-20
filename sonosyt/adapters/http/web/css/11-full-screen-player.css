@@ -72,8 +72,11 @@
     width: 100%; height: 100%; aspect-ratio: auto; border-radius: 0; box-shadow: none; background-color: #000; }
 .player-open { overflow: hidden; }
 /* picture-in-picture in the Android app: the small window shows only the picture */
-.pip .player.expanded.video #npVideo { position: fixed; inset: 0; z-index: 60; margin: 0 !important; max-width: none !important;
-    width: 100%; height: 100%; aspect-ratio: auto; border-radius: 0; box-shadow: none; background-color: #000; }
+.pip, .pip body { overflow: hidden; }
+.pip #npVideo { position: fixed !important; inset: 0; z-index: 1000; margin: 0 !important; max-width: none !important;
+    width: 100% !important; height: 100% !important; aspect-ratio: auto; border-radius: 0; box-shadow: none;
+    background-color: #000; transform: none !important; }
+.pip .player { z-index: 1000; transform: none !important; }
 .pip .vc { display: none; }
 
 /* ----- controls on the video (a tap shows them, as in a video app) */
@@ -97,6 +100,16 @@
 .vc-time { font-size: .75rem; font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums;
            text-shadow: 0 1px 3px rgba(0, 0, 0, .6); }
 #vcSeek { flex: 1; min-width: 0; height: 24px; margin: 0; --accent: #fff; }
+/* In the portrait player the buttons below the video already play, skip and seek:
+   on the video itself there is only the full-screen button, and a tap on it goes full screen. */
+@media (orientation: portrait), (min-height: 521px) {
+  .player:not(.fullscreen) .vc { opacity: 1; background: none; justify-content: flex-end; }
+  .player:not(.fullscreen) .vc-top, .player:not(.fullscreen) .vc-mid,
+  .player:not(.fullscreen) .vc-time, .player:not(.fullscreen) #vcSeek { display: none; }
+  .player:not(.fullscreen) .vc-bottom { justify-content: flex-end; padding: 8px; }
+  .player:not(.fullscreen) #vcFull { pointer-events: auto; width: 36px; height: 36px; background: rgba(0, 0, 0, .45); }
+  .player:not(.fullscreen) #vcFull svg { width: 22px; height: 22px; }
+}
 .player.fullscreen .vc-mid { gap: 56px; }
 .player.fullscreen .vc-bottom { padding: 0 18px 14px 24px; }
 .player.fullscreen .vc-top { padding: 12px 14px; }
