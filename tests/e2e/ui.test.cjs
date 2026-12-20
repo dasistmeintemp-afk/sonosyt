@@ -196,3 +196,122 @@ test('wide screen: the player stays open as a column', async (t) => {
   assert.ok(await page.evaluate(() => document.body.classList.contains('docked')));
   noErrors(errors);
 });
+
+// ---- the rest of the app: queue, library, alarms, presets, settings, artists -------------------
+
+async function searchFor(page, term) {
+  await page.click('#tabs [data-tab=search]');
+  await page.fill('#q', term);
+  await page.press('#q', 'Enter');
+  await page.waitForSelector('#results .track');
+}
+
+async function menuOf(page, n, item) {
+  await page.click(`:nth-match(#results .track, ${n}) button[aria-label^="Weitere"]`);
+  await page.click(`#menuItems .menu-item:has-text("${item}")`);
+}
+
+const toastSays = (page, re) => page.waitForFunction((src) => new RegExp(src).test(document.getElementById('toast').textContent), re.source);
+
+test('queue: shows what is queued and plays a chosen entry', async (t) => {
+  const { page, errors, log, play } = await open(t);
+  await play(['bbbbbbbbbbb', 'ccccccccccc']);
+  await page.click('#nowMeta');
+  await page.click('#npQueue');
+  await page.waitForFunction(() => document.querySelectorAll('#queue li').length === 2);
+  await page.click('#queue li:nth-child(2) .main');
+  await page.waitForFunction(() => document.getElementById('sheet').hidden || true);
+  await page.waitForTimeout(500);
+  assert.ok((await log()).some((e) => e[0] === 'control' && e[1] === 'play_index' && e[2] === 1));
+  noErrors(errors);
+});
+
+test('playlist and favourite from the track menu end up in the library', async (t) => {
+  const { page, errors } = await open(t);
+  await searchFor(page, 'fred');
+  await menuOf(page, 1, 'Zu den Favoriten');
+  await menuOf(page, 1, 'Zu einer Playlist');
+  await page.fill('#plName', 'Abendrunde');
+  await page.press('#plName', 'Enter');
+  await toastSays(page, /Abendrunde/);
+  await page.click('#tabs [data-tab=library]');
+  await page.click('[data-lib=playlists]');
+  await page.waitForSelector('#libList :text("Abendrunde")');
+  await page.click('[data-lib=favorites]');
+  assert.deepEqual(await page.locator('#libList .title').allTextContents(), ['Delilah']);
+  noErrors(errors);
+});
+
+test('alarm: a new alarm is saved on the server', async (t) => {
+  const { page, errors, base } = await open(t);
+  await searchFor(page, 'fred');
+  await menuOf(page, 1, 'Zu den Favoriten');
+  await page.click('#openSettings');
+  await page.click('#addAlarm');
+  await page.fill('#alTime', '06:45');
+  await page.click('#alSave');
+  await page.waitForSelector('#alarmList .alarm-row');
+  const alarms = await (await page.request.get(base + '/api/alarms')).json();
+  assert.equal(alarms.length, 1);
+  assert.equal(alarms[0].time, '06:45');
+  noErrors(errors);
+});
+
+test('preset: saved with a name and shown on the start screen', async (t) => {
+  const { page, errors } = await open(t);
+  await searchFor(page, 'fred');
+  await menuOf(page, 1, 'Zu den Favoriten');
+  await page.click('#tabs [data-tab=home]');
+  await page.click('#presets .preset-intro');
+  await page.fill('#prName', 'Abendessen');
+  await page.click('#prSave');
+  await page.waitForSelector('#presets .preset:has-text("Abendessen")');
+  noErrors(errors);
+});
+
+test('settings: the light theme is applied and kept after a reload', async (t) => {
+  const { page, errors } = await open(t);
+  await page.click('#openSettings');
+  await page.click('[data-set=theme] [data-v=light]');
+  assert.equal(await page.getAttribute('html', 'data-theme'), 'light');
+  await page.reload();
+  await page.waitForSelector('#speaker option', { state: 'attached' });
+  assert.equal(await page.getAttribute('html', 'data-theme'), 'light');
+  noErrors(errors);
+});
+
+test('artist page from the menu; following puts the artist in the library', async (t) => {
+  const { page, errors } = await open(t);
+  await searchFor(page, 'fred');
+  await menuOf(page, 1, 'Mehr von');
+  await page.waitForSelector('#followArtist:visible');
+  assert.equal(await page.textContent('#count'), 'Fred again..');
+  await page.click('#followArtist');
+  await toastSays(page, /Du folgst/);
+  await page.click('#tabs [data-tab=library]');
+  await page.click('[data-lib=artists]');
+  assert.deepEqual(await page.locator('#libList .artist-row span:last-child').allTextContents(), ['Fred again..']);
+  noErrors(errors);
+});
+
+test('YouTube account: a file without a sign-in is refused with an explanation', async (t) => {
+  const { page, errors } = await open(t);
+  await page.click('#openSettings');
+  await page.click('#openYt');
+  await page.fill('#ytText', 'keine Anmeldung');
+  await page.click('#ytSave');
+  await toastSays(page, /keine YouTube-Anmeldung/);
+  noErrors(errors);
+});
+
+test('keyboard: n plays the next track, space pauses', async (t) => {
+  const { page, errors, log, play } = await open(t);
+  await play(['bbbbbbbbbbb', 'ccccccccccc']);
+  await page.waitForFunction(() => document.getElementById('nowTitle').textContent === 'Delilah');
+  await page.keyboard.press('n');
+  await page.keyboard.press(' ');
+  await page.waitForTimeout(600);
+  const actions = (await log()).filter((e) => e[0] === 'control').map((e) => e[1]);
+  assert.ok(actions.includes('next') && actions.includes('pause'), actions.join());
+  noErrors(errors);
+});

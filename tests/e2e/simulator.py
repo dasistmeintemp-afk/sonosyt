@@ -148,8 +148,13 @@ def youtube():
     def lookup(query, limit=10):
         if query == "nichts":
             return []
+        by_id = [t for t in CATALOG if t.id == query]   # the server looks a bare id up
+        if by_id:
+            return by_id
         if query.startswith("https://www.youtube.com/playlist"):
             return [SONG, VIDEO]
+        if query == "Fred again..":   # an artist page
+            return [SONG, SET, VIDEO]
         return [t for t in CATALOG if not t.song][:limit]
 
     def no_cover(video_id):
