@@ -53,6 +53,7 @@ export function stopVideo() {
   $('npVideo').replaceChildren();
   $('player').classList.remove('video', 'video-ready');
   bridge('keepScreenOn', false);
+  bridge('setVideoShowing', false);
 }
 
 export function syncVideo() {
@@ -67,6 +68,7 @@ export function syncVideo() {
 function showVideoBox() {
   $('npVideo').style.backgroundImage = $('npBg').style.backgroundImage;   // the cover until frames arrive
   $('player').classList.add('video');
+  bridge('setVideoShowing', true);   // leaving the app then keeps the picture in a small window
 }
 
 function startNative(id) {

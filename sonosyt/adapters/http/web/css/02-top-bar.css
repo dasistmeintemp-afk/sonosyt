@@ -25,6 +25,8 @@
                 font-size: 1rem; }
 .search input::placeholder { color: var(--muted); }
 .search input::-webkit-search-cancel-button { display: none; }
+#voice.listening { color: var(--accent); animation: listening 1s ease-in-out infinite alternate; }
+@keyframes listening { to { transform: scale(1.18); } }
 body:not([data-tab=search]) #form { display: none; }
 .suggest { position: absolute; left: 16px; right: 16px; top: calc(100% - 6px); z-index: 6;
            background: var(--raised); border-radius: 14px; box-shadow: var(--shadow);

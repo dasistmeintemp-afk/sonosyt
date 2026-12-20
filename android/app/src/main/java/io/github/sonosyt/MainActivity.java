@@ -1,6 +1,8 @@
 package io.github.sonosyt;
 
 import android.app.Activity;
+import android.app.PictureInPictureParams;
+import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
@@ -9,9 +11,13 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.speech.RecognizerIntent;
+import android.util.Rational;
 import android.view.KeyEvent;
 import android.view.View;
 import android.view.ViewGroup;
+import android.webkit.ValueCallback;
+import android.webkit.WebChromeClient;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.FrameLayout;
@@ -28,6 +34,8 @@ import android.widget.FrameLayout;
 public class MainActivity extends Activity
         implements SetupView.Listener, WebBridge.Host, AppUpdater.Listener {
     private static final String NOTIFICATIONS = "android.permission.POST_NOTIFICATIONS";
+    private static final int REQUEST_VOICE = 2;
+    private static final int REQUEST_FILE = 3;
 
     private SharedPreferences prefs;
     private WebView web;
@@ -37,6 +45,10 @@ public class MainActivity extends Activity
     private String pendingQuery;
     /** Tab to open, from a launcher shortcut (sonosyt://open/search). */
     private String pendingTab;
+    /** A file the page asked for (restoring a backup, a cookies.txt), waiting for the picker. */
+    private ValueCallback<Uri[]> pendingFile;
+    /** The page shows a playing video: leaving the app makes it picture-in-picture. */
+    private boolean videoShowing;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -90,6 +102,10 @@ public class MainActivity extends Activity
 
     @Override
     protected void onPause() {
+        if (isInPictureInPictureMode()) {   // the video keeps playing in its small window
+            super.onPause();
+            return;
+        }
         web.onPause(); // stops the video and page activity while the app is not in front
         retry.removeCallbacks(reconnect); // no retries in the background; onResume resumes them
         super.onPause();
@@ -148,6 +164,62 @@ public class MainActivity extends Activity
         callPage("sonosytUpdateState", "'" + state + "'");
     }
 
+    @Override
+    public void startVoiceSearch() {
+        Intent ask = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+                .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                .putExtra(RecognizerIntent.EXTRA_PROMPT, "Was möchtest du hören?")
+                .putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1);
+        try {
+            startActivityForResult(ask, REQUEST_VOICE);
+        } catch (ActivityNotFoundException e) {
+            callPage("sonosytVoiceResult", "false");   // no speech recognition on this phone
+        }
+    }
+
+    @Override
+    public void setVideoShowing(boolean showing) {
+        videoShowing = showing;
+        if (Build.VERSION.SDK_INT >= 31) {   // Android 12+: goes into the small window by itself
+            setPictureInPictureParams(pictureInPicture().setAutoEnterEnabled(showing).build());
+        }
+    }
+
+    private PictureInPictureParams.Builder pictureInPicture() {
+        return new PictureInPictureParams.Builder().setAspectRatio(new Rational(16, 9));
+    }
+
+    @Override
+    protected void onUserLeaveHint() {
+        super.onUserLeaveHint();
+        if (videoShowing && Build.VERSION.SDK_INT < 31) {
+            try {
+                enterPictureInPictureMode(pictureInPicture().build());
+            } catch (IllegalStateException ignored) { // not possible right now
+            }
+        }
+    }
+
+    @Override
+    public void onPictureInPictureModeChanged(boolean inPicture, android.content.res.Configuration config) {
+        super.onPictureInPictureModeChanged(inPicture, config);
+        callPage("sonosytPip", inPicture ? "true" : "false");   // the page then shows only the video
+    }
+
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == REQUEST_VOICE) {
+            java.util.ArrayList<String> words = resultCode == RESULT_OK && data != null
+                    ? data.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS) : null;
+            String text = words == null || words.isEmpty() ? null : words.get(0);
+            callPage("sonosytVoiceResult", text == null ? "null" : org.json.JSONObject.quote(text));
+        } else if (requestCode == REQUEST_FILE && pendingFile != null) {
+            pendingFile.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(resultCode, data));
+            pendingFile = null;
+        }
+    }
+
     // -- web view ----------------------------------------------------------------
 
     /** Calls a function the web UI offers on window, if it is there. Arguments are
@@ -170,6 +242,32 @@ public class MainActivity extends Activity
         }
         view.getSettings().setUserAgentString(view.getSettings().getUserAgentString() + " sonosyt-app/" + version);
         view.addJavascriptInterface(new WebBridge(this, prefs, this), "SonosytApp");
+        view.setWebChromeClient(new WebChromeClient() {
+            @Override
+            public boolean onShowFileChooser(WebView v, ValueCallback<Uri[]> callback, FileChooserParams params) {
+                if (pendingFile != null) {
+                    pendingFile.onReceiveValue(null);
+                }
+                pendingFile = callback;
+                try {
+                    startActivityForResult(params.createIntent(), REQUEST_FILE);
+                } catch (ActivityNotFoundException e) {
+                    pendingFile = null;
+                    return false;
+                }
+                return true;
+            }
+        });
+        // Downloads (the library backup) go to the browser, which saves them.
+        view.setDownloadListener(new android.webkit.DownloadListener() {
+            @Override
+            public void onDownloadStart(String url, String agent, String disposition, String mime, long length) {
+                try {
+                    startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url)));
+                } catch (ActivityNotFoundException ignored) { // no browser installed
+                }
+            }
+        });
         view.setWebViewClient(new WebViewClient() {
             @Override
             public boolean shouldOverrideUrlLoading(WebView v, String url) {

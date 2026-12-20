@@ -71,6 +71,10 @@
 .player.expanded.video.fullscreen #npVideo { position: fixed; inset: 0; z-index: 5; margin: 0 !important; max-width: none !important;
     width: 100%; height: 100%; aspect-ratio: auto; border-radius: 0; box-shadow: none; background-color: #000; }
 .player-open { overflow: hidden; }
+/* picture-in-picture in the Android app: the small window shows only the picture */
+.pip .player.expanded.video #npVideo { position: fixed; inset: 0; z-index: 60; margin: 0 !important; max-width: none !important;
+    width: 100%; height: 100%; aspect-ratio: auto; border-radius: 0; box-shadow: none; background-color: #000; }
+.pip .vc { display: none; }
 
 /* ----- controls on the video (a tap shows them, as in a video app) */
 .vc { position: absolute; inset: 0; z-index: 2; display: flex; flex-direction: column; justify-content: space-between;

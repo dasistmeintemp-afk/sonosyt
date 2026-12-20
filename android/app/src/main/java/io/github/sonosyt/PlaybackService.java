@@ -322,6 +322,8 @@ public class PlaybackService extends Service {
         }
         session.setMetadata(meta.build());
         getSystemService(NotificationManager.class).notify(NOTIFICATION_ID, buildNotification());
+        NowPlayingWidget.show(this, hasTrack ? title : "", artist.isEmpty() ? speaker : artist + " · " + speaker,
+                playing, art);
     }
 
     private Notification buildNotification() {

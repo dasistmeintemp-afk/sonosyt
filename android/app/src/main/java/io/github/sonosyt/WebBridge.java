@@ -25,6 +25,12 @@ final class WebBridge {
 
         /** Downloads and installs an app update. */
         void installUpdate(String url);
+
+        /** Asks Android's speech recognition; the words go to the page. */
+        void startVoiceSearch();
+
+        /** Whether a video shows: leaving the app then turns it into picture-in-picture. */
+        void setVideoShowing(boolean showing);
     }
 
     private final Activity activity;
@@ -102,6 +108,28 @@ final class WebBridge {
                     activity.startActivity(Intent.createChooser(send, "Link teilen"));
                 } catch (Exception ignored) {
                 }
+            }
+        });
+    }
+
+    /** Search by voice (Android's speech recognition); the result arrives as sonosytVoiceResult. */
+    @JavascriptInterface
+    public void startVoiceSearch() {
+        onMain(new Runnable() {
+            @Override
+            public void run() {
+                host.startVoiceSearch();
+            }
+        });
+    }
+
+    /** The page shows a playing video (or not): picture-in-picture when leaving the app. */
+    @JavascriptInterface
+    public void setVideoShowing(final boolean showing) {
+        onMain(new Runnable() {
+            @Override
+            public void run() {
+                host.setVideoShowing(showing);
             }
         });
     }

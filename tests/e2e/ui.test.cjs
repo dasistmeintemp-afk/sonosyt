@@ -172,6 +172,27 @@ test('video goes full screen through the app, and back leaves it', { skip: !vide
   await page.goBack();
   await page.waitForFunction(() => !document.getElementById('player').classList.contains('fullscreen'));
   assert.ok(await page.evaluate(() => document.getElementById('player').classList.contains('expanded')), 'still in the player');
+  assert.ok(await page.evaluate(() => window.__app.some((c) => c[0] === 'setVideoShowing' && c[1] === true)),
+    'the app knows a video shows, for picture-in-picture');
+  await page.evaluate(() => window.sonosytPip(true));   // the app shrank into a small window
+  const small = await page.locator('#npVideo').boundingBox();
+  assert.deepEqual([small.width, small.height].map(Math.round), [412, 870], 'only the video in picture-in-picture');
+  await page.evaluate(() => window.sonosytPip(false));
+  noErrors(errors);
+});
+
+test('voice search: the words from the app are searched', async (t) => {
+  const { page, errors } = await open(t, { app: true });
+  await page.click('#tabs [data-tab=search]');
+  assert.ok(await page.isVisible('#voice'), 'microphone shown in the app');
+  await page.click('#voice');
+  assert.ok(await page.evaluate(() => window.__app.some((c) => c[0] === 'startVoiceSearch')));
+  await page.evaluate(() => window.sonosytVoiceResult('fred'));
+  assert.equal(await page.inputValue('#q'), 'fred');
+  await page.waitForSelector('#results .track');
+  await page.click('#voice');
+  await page.evaluate(() => window.sonosytVoiceResult(false));   // no speech recognition on the phone
+  await page.waitForSelector('#toast.show.error');
   noErrors(errors);
 });
 

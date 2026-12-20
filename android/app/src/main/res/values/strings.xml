@@ -5,4 +5,10 @@
     <string name="shortcut_library">Bibliothek</string>
     <string name="share_play">Auf Sonos abspielen</string>
     <string name="share_queue">Zur Sonos-Warteschlange</string>
+    <string name="widget_description">Was läuft, mit Zurück, Play/Pause und Weiter</string>
+    <string name="widget_nothing">Nichts in Wiedergabe</string>
+    <string name="widget_prev">Vorheriger Titel</string>
+    <string name="widget_play">Wiedergabe</string>
+    <string name="widget_pause">Pause</string>
+    <string name="widget_next">Nächster Titel</string>
 </resources>
