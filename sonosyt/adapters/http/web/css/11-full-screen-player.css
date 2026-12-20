@@ -62,27 +62,38 @@
 }
 @media (orientation: landscape) and (max-height: 520px) {
   .player.expanded #art, .player.expanded #noart { max-width: 52vh; align-self: center; }
-  /* cinema: the video fills the screen; a tap brings the controls over it for a moment */
+  /* cinema: the video fills the screen; a tap shows the controls on it */
   .player.expanded.video #npVideo { position: fixed; inset: 0; z-index: 5; margin: 0 !important; max-width: none;
       width: 100%; height: 100%; aspect-ratio: auto; border-radius: 0; box-shadow: none; background-color: #000; }
-  .player.expanded.video #npVideo::after { background: rgba(0, 0, 0, 0); transition: background .25s; }
-  .player.expanded.video.cinema-peek #npVideo::after { background: rgba(0, 0, 0, .62); }
-  .player.expanded.video.cinema-peek .inner > :not(#npVideo):not(#npBg):not(#miniBar),
-  .player.expanded.video.cinema-peek .now > * { position: relative; z-index: 6; }
 }
 /* full screen video (button on the video, double tap, or "f" on a keyboard) */
 .player.fullscreen { z-index: 50; }
-.player.expanded.video.fullscreen #npVideo { position: fixed; inset: 0; z-index: 5; margin: 0 !important; max-width: none;
+.player.expanded.video.fullscreen #npVideo { position: fixed; inset: 0; z-index: 5; margin: 0 !important; max-width: none !important;
     width: 100%; height: 100%; aspect-ratio: auto; border-radius: 0; box-shadow: none; background-color: #000; }
-.player.expanded.video.fullscreen #npVideo::after { background: rgba(0, 0, 0, 0); transition: background .25s; }
-.player.expanded.video.fullscreen.cinema-peek #npVideo::after { background: rgba(0, 0, 0, .62); }
-.player.expanded.video.fullscreen.cinema-peek .inner > :not(#npVideo):not(#npBg):not(#miniBar),
-.player.expanded.video.fullscreen.cinema-peek .now > * { position: relative; z-index: 6; }
-.player.expanded.video.fullscreen.cinema-peek #npFull { z-index: 7; }
-#npFull { position: absolute; right: 10px; bottom: 10px; z-index: 2; width: 40px; height: 40px; border-radius: 50%;
-          display: none; place-items: center; color: #fff; background: rgba(0, 0, 0, .45);
-          -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); transition: opacity .3s; }
-#npFull svg { width: 24px; height: 24px; }
-.player.expanded.video-ready #npFull { display: grid; }
-.player.fullscreen #npFull { position: fixed; right: 18px; bottom: 18px; opacity: .75; }
 .player-open { overflow: hidden; }
+
+/* ----- controls on the video (a tap shows them, as in a video app) */
+.vc { position: absolute; inset: 0; z-index: 2; display: flex; flex-direction: column; justify-content: space-between;
+      color: #fff; opacity: 0; pointer-events: none; transition: opacity .2s;
+      background: linear-gradient(rgba(0, 0, 0, .5), rgba(0, 0, 0, .15) 35%, rgba(0, 0, 0, .15) 60%, rgba(0, 0, 0, .65)); }
+.vc.show { opacity: 1; }
+.vc.show .vc-btn, .vc.show #vcSeek { pointer-events: auto; }
+.vc-btn { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; color: #fff; }
+.vc-btn svg { width: 26px; height: 26px; }
+.vc-btn:active { background: rgba(255, 255, 255, .18); }
+.vc-top { display: flex; padding: 6px; }
+#vcExit { visibility: hidden; }
+.player.fullscreen #vcExit { visibility: visible; }
+.vc-mid { display: flex; align-items: center; justify-content: center; gap: 28px; }
+.vc-mid .vc-btn { width: 52px; height: 52px; background: rgba(0, 0, 0, .35); }
+.vc-mid .vc-btn svg { width: 30px; height: 30px; }
+.vc-mid #vcPlay { width: 64px; height: 64px; }
+.vc-mid #vcPlay svg { width: 38px; height: 38px; }
+.vc-bottom { display: flex; align-items: center; gap: 10px; padding: 0 6px 6px 12px; }
+.vc-time { font-size: .75rem; font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums;
+           text-shadow: 0 1px 3px rgba(0, 0, 0, .6); }
+#vcSeek { flex: 1; min-width: 0; height: 24px; margin: 0; --accent: #fff; }
+.player.fullscreen .vc-mid { gap: 56px; }
+.player.fullscreen .vc-bottom { padding: 0 18px 14px 24px; }
+.player.fullscreen .vc-top { padding: 12px 14px; }
+

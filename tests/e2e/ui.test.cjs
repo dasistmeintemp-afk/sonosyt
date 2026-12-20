@@ -158,10 +158,17 @@ test('video goes full screen through the app, and back leaves it', { skip: !vide
   const { page, errors, play } = await open(t, { app: true });
   await play(['ccccccccccc']);
   await page.click('#nowMeta');
-  await page.waitForSelector('#npFull', { state: 'visible', timeout: 15000 });
-  await page.click('#npFull');
+  await page.waitForFunction(() => document.getElementById('player').classList.contains('video-ready'), null, { timeout: 15000 });
+  assert.ok(await page.isHidden('#vcFull') || !(await page.evaluate(() => document.getElementById('vidControls').classList.contains('show'))),
+    'controls hidden until the video is tapped');
+  await page.click('#npVideo');                       // a tap shows the controls on the video
+  await page.waitForSelector('#vidControls.show');
+  assert.ok(await page.isVisible('#vcPlay') && await page.isVisible('#vcSeek'));
+  await page.click('#vcFull');
   assert.ok(await page.evaluate(() => document.getElementById('player').classList.contains('fullscreen')));
   assert.deepEqual(await page.evaluate(() => window.__app.filter((c) => c[0] === 'setFullscreen')), [['setFullscreen', true]]);
+  const box = await page.locator('#npVideo').boundingBox();
+  assert.deepEqual([box.width, box.height].map(Math.round), [412, 870], 'the video fills the whole screen');
   await page.goBack();
   await page.waitForFunction(() => !document.getElementById('player').classList.contains('fullscreen'));
   assert.ok(await page.evaluate(() => document.getElementById('player').classList.contains('expanded')), 'still in the player');
@@ -184,6 +191,21 @@ test('small phone: the full-screen player fits without scrolling', async (t) => 
   await page.waitForTimeout(800);
   const fits = await page.evaluate(() => { const p = document.getElementById('player'); return p.scrollHeight <= p.clientHeight + 1; });
   assert.ok(fits);
+  noErrors(errors);
+});
+
+test('landscape phone: the video fills the screen and a tap shows its controls', { skip: !video && 'needs ffmpeg' }, async (t) => {
+  const { page, errors, log, play } = await open(t, { width: 762, height: 340 });
+  await play(['ccccccccccc']);
+  await page.click('#nowMeta');
+  await page.waitForFunction(() => document.getElementById('player').classList.contains('video-ready'), null, { timeout: 15000 });
+  const box = await page.locator('#npVideo').boundingBox();
+  assert.deepEqual([box.width, box.height].map(Math.round), [762, 340]);
+  await page.click('#npVideo', { position: { x: 100, y: 100 } });
+  await page.waitForSelector('#vidControls.show');
+  await page.click('#vcNext');
+  await page.waitForTimeout(400);
+  assert.ok((await log()).some((e) => e[0] === 'control' && e[1] === 'next'));
   noErrors(errors);
 });
 

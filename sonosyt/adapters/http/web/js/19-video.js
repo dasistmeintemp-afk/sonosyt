@@ -1,7 +1,7 @@
 import { $, state } from './00-core.js';
 import { el, toast } from './01-helpers.js';
 import { bridge, settings } from './02-settings.js';
-import { fullButton, isFullscreen, setFullscreen } from './20-fullscreen.js';
+import { isFullscreen, setFullscreen, videoControls } from './20-fullscreen.js';
 import { isPlaying, livePosition } from './22-player.js';
 
 // ---- video in the full-screen player -----------------------------------------------------
@@ -51,7 +51,7 @@ export function stopVideo() {
   if (yt) { try { yt.destroy(); } catch (e) {} }
   yt = null; ytId = null; ytReady = false;
   $('npVideo').replaceChildren();
-  $('player').classList.remove('video', 'video-ready', 'cinema-peek');
+  $('player').classList.remove('video', 'video-ready');
   bridge('keepScreenOn', false);
 }
 
@@ -86,7 +86,7 @@ function startNative(id) {
   });
   v.src = `/video/${id}.mp4#t=${Math.floor(videoPosition())}`;
   nv = v; nvId = id;
-  $('npVideo').replaceChildren(v, fullButton());
+  $('npVideo').replaceChildren(v, videoControls());
   showVideoBox();
 }
 
@@ -152,7 +152,7 @@ async function startEmbed(id) {
   try { await loadYtApi(); } catch (e) { ytId = null; ytFailed.add(id); return; }
   if (ytId !== id || !wantVideo() || yt) return;   // changed while loading
   const holder = el('div');
-  $('npVideo').replaceChildren(holder, fullButton());
+  $('npVideo').replaceChildren(holder, videoControls());
   showVideoBox();
   yt = new YT.Player(holder, {
     videoId: id, width: '100%', height: '100%', host: 'https://www.youtube-nocookie.com',

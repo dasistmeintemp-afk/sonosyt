@@ -131,7 +131,9 @@ Danach:
   einbetten lässt: Das Bild kommt über deinen Server. Bild und Ton liegen auf Bruchteile einer
   Sekunde beieinander; wer es noch genauer will, stellt unter Einstellungen → Video-Versatz nach.
   **Handy quer halten** zeigt das Video im ganzen Bildschirm, ein Tipp blendet die Steuerung ein.
-  **Vollbild:** der Knopf unten rechts auf dem Video, ein Doppeltipp darauf oder „f" auf der Tastatur.
+  **Ein Tipp aufs Video** zeigt – wie in der YouTube-App – Zurück, Play/Pause, Weiter, Zeitleiste
+  und das Vollbild-Symbol direkt auf dem Bild; nach ein paar Sekunden verschwinden sie wieder.
+  **Vollbild:** das Symbol unten rechts auf dem Video oder „f" auf der Tastatur.
   In der App dreht sich das Bild ins Querformat und Status- und Navigationsleiste verschwinden
   (ab App-Version mit Vollbild-Unterstützung); „Zurück", Esc oder der Knopf beenden es.
 - **Aufgeräumte Darstellung:** Titel erscheinen wie in einer Musik-App – ohne „Künstler - " davor

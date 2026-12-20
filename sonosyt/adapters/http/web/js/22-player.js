@@ -12,6 +12,7 @@ import { control } from './16-playing.js';
 import { paintUpNext } from './17-up-next.js';
 import { LONG_VIDEO, loadChapters, paintChapter, paintChapterMarks } from './18-chapters.js';
 import { noteClock, syncVideo, warmVideo } from './19-video.js';
+import { paintVideoControls } from './20-fullscreen.js';
 import { loadLyrics, lyricsFor, lyricsInPlayer, setLyricsMode } from './21-lyrics.js';
 import { showVolume } from './23-volume.js';
 import { loadQueue, openQueue } from './24-queue.js';
@@ -200,6 +201,7 @@ export function paint() {
   if (has && s.video_id && !s.live && s.duration >= LONG_VIDEO) loadChapters(s);
   paintChapter();
   paintChapterMarks();
+  paintVideoControls();
   paintUpNext();
   paintOptions();
   if (!$('settingsSheet').hidden) paintSettings();
