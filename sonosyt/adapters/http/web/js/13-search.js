@@ -1,3 +1,10 @@
+import { $, state } from './00-core.js';
+import { api, el, icon, isUrl, loading, store, toast } from './01-helpers.js';
+import { showTabContent } from './04-tabs.js';
+import { leaveResults } from './05-navigation.js';
+import { musicOnly } from './11-radio-artists.js';
+import { showHome, showResults } from './12-youtube-account.js';
+
 // ---- search ------------------------------------------------------------------------
 
 function remember(term) {
@@ -7,8 +14,8 @@ function remember(term) {
   store('recent', recent.slice(0, 8));
 }
 
-let searchSeq = 0;
-async function search() {
+state.searchSeq = 0;
+export async function search() {
   const term = $('q').value.trim();
   $('clear').hidden = !term;
   clearTimeout(suggestTimer);   // a suggestion lookup still pending must not pop up later
@@ -19,34 +26,34 @@ async function search() {
   showTabContent(false);
   $('resultsBox').hidden = true;
   loading(true);
-  const seq = ++searchSeq;
+  const seq = ++state.searchSeq;
   let found;
   try {
     found = await api('/api/search?q=' + encodeURIComponent(term) + (musicOnly() ? '&music=1' : ''));
   } catch (e) {
-    if (seq !== searchSeq) return;
+    if (seq !== state.searchSeq) return;
     loading(false);
-    if (view.kind === 'home') showHome(); else $('resultsBox').hidden = false;
+    if (state.view.kind === 'home') showHome(); else $('resultsBox').hidden = false;
     return toast(e.message, true);
   }
-  if (seq !== searchSeq) return;   // a newer search or view has taken over
+  if (seq !== state.searchSeq) return;   // a newer search or view has taken over
   if (!found.length) {
     loading(false);
-    if (view.kind === 'home') { showHome(); $('q').value = term; $('clear').hidden = false; }
+    if (state.view.kind === 'home') { showHome(); $('q').value = term; $('clear').hidden = false; }
     else $('resultsBox').hidden = false;
     return toast('Nichts gefunden.', true);
   }
   remember(term);
-  view = {kind: 'search', term, more: found.length < 10 || isUrl(term)};
-  results = found;
+  state.view = {kind: 'search', term, more: found.length < 10 || isUrl(term)};
+  state.results = found;
   showResults(isUrl(term) ? (found.length > 1 ? 'YouTube-Playlist' : 'YouTube-Video') : term,
               isUrl(term) && found.length > 1);
   window.scrollTo(0, 0);
   return found;
 }
 
-async function showRelated(t) {
-  const seq = ++searchSeq;
+export async function showRelated(t) {
+  const seq = ++state.searchSeq;
   $('q').value = ''; $('clear').hidden = true;
   showTabContent(false);
   $('resultsBox').hidden = true;
@@ -54,21 +61,21 @@ async function showRelated(t) {
   window.scrollTo(0, 0);
   let found = [];
   try { found = await api('/api/related?id=' + encodeURIComponent(t.id)); }
-  catch (e) { if (seq === searchSeq) toast(e.message, true); }
-  if (seq !== searchSeq) return;
+  catch (e) { if (seq === state.searchSeq) toast(e.message, true); }
+  if (seq !== state.searchSeq) return;
   if (!found.length) {
     loading(false);
-    if (view.kind === 'home') showHome(); else $('resultsBox').hidden = false;
+    if (state.view.kind === 'home') showHome(); else $('resultsBox').hidden = false;
     return toast('Keine ähnlichen Titel gefunden.', true);
   }
-  view = {kind: 'related', seed: t};
-  results = found;
+  state.view = {kind: 'related', seed: t};
+  state.results = found;
   showResults('Mix für dich', true);
 }
 
 // Suggestions while typing: matching earlier searches first, then YouTube's.
 let suggestSeq = 0, suggestTimer;
-function hideSuggest() { $('suggest').hidden = true; }
+export function hideSuggest() { $('suggest').hidden = true; }
 
 async function updateSuggest() {
   const term = $('q').value.trim();
@@ -104,7 +111,7 @@ $('q').oninput = () => {
 $('q').onfocus = () => { if ($('q').value.trim()) updateSuggest(); };
 $('clear').onclick = () => {
   $('q').value = ''; $('clear').hidden = true; hideSuggest(); suggestSeq++;
-  if (view.kind === 'search') leaveResults();
+  if (state.view.kind === 'search') leaveResults();
   $('q').focus();
 };
 document.addEventListener('pointerdown', (e) => {

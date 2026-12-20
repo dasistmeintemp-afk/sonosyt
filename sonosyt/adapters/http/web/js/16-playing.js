@@ -1,6 +1,13 @@
+import { state } from './00-core.js';
+import { api, buzz, fmt, speaker, toast } from './01-helpers.js';
+import { settings } from './02-settings.js';
+import { loadLibrary } from './07-library.js';
+import { markCurrent } from './14-track-rows.js';
+import { paint, refreshStatus } from './22-player.js';
+
 // ---- playing ----------------------------------------------------------------------------
 
-async function play(ids, mode, row) {
+export async function play(ids, mode, row) {
   if (!speaker()) return toast('Kein Lautsprecher ausgewählt.', true);
   if (!ids.length) return;
   if (row) { row.classList.add('busy'); markCurrent(); }
@@ -20,13 +27,13 @@ async function play(ids, mode, row) {
   setTimeout(refreshStatus, 1500);
 }
 
-async function control(action, value, to) {
+export async function control(action, value, to) {
   if (!speaker()) return;
   try {
     const r = await api('/api/control', {speaker: speaker(), action, value, to, chapters: settings.chapterSkip !== false});
     if (r && r.chapter) {
       toast(`Kapitel: ${r.chapter}`);
-      if (status) { status.position = r.start; statusAt = Date.now(); paint(); }
+      if (state.status) { state.status.position = r.start; state.statusAt = Date.now(); paint(); }
     }
   } catch (e) { toast(e.message, true); }
   setTimeout(refreshStatus, 400);

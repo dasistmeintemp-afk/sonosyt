@@ -1,3 +1,12 @@
+import { $, state } from './00-core.js';
+import { api, el, fill, speaker, store, toast } from './01-helpers.js';
+import { openSheet } from './05-navigation.js';
+import { applyLibrary } from './07-library.js';
+import { renderHome } from './12-youtube-account.js';
+import { refreshStatus } from './22-player.js';
+import { openSettingsSheet, showInfo } from './27-settings-sheet.js';
+import { fillSourceOptions, sourceFromSelect } from './33-presets.js';
+
 // ---- alarms ------------------------------------------------------------------------------
 
 const DAY_NAMES = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'];
@@ -12,11 +21,11 @@ function daysText(days) {
   return days.map((d) => DAY_NAMES[d]).join(', ');
 }
 
-function sourceText(src) {
+export function sourceText(src) {
   return src.type === 'favorites' ? 'Favoriten' : src.type === 'playlist' ? src.name : 'Favoriten';
 }
 
-async function loadAlarms() {
+export async function loadAlarms() {
   try { alarms = await api('/api/alarms'); } catch (e) { alarms = []; }
   renderAlarms();
 }
@@ -41,7 +50,7 @@ function renderAlarms() {
   }));
 }
 
-function option(value, label) { const o = el('option', '', label); o.value = value; return o; }
+export function option(value, label) { const o = el('option', '', label); o.value = value; return o; }
 
 function editAlarm(alarm) {
   editing = alarm ? {...alarm} : {time: '07:00', days: [0, 1, 2, 3, 4], speaker: speaker(), volume: 20,
@@ -105,52 +114,14 @@ $('alTest').onclick = async () => {
   } catch (e) { toast(e.message, true); }
 };
 $('addAlarm').onclick = () => {
-  if (!library.favorites.length && !library.playlists.length) {
+  if (!state.library.favorites.length && !state.library.playlists.length) {
     return toast('Lege zuerst Favoriten oder eine Playlist an – die spielt der Wecker dann ab.', true);
   }
   editAlarm(null);
 };
 
-async function openSettingsSheet() {
-  paintSettings();
-  openSheet('settingsSheet');
-  loadAlarms();
-  try { showInfo(await api('/api/info')); } catch (e) { /* stays blank */ }
-}
 
-$('openSettings').onclick = openSettingsSheet;
-function checkLine(state, title, detail) {
-  const line = el('div', 'check-line' + (state === true ? '' : state === false ? ' bad' : ' unknown'));
-  const text = el('span', '', title);
-  text.append(el('small', '', detail));
-  line.append(el('b', '', state === true ? '✓' : state === false ? '!' : '?'), text);
-  return line;
-}
 
-$('runDiagnose').onclick = async () => {
-  $('diagnosis').replaceChildren(checkLine(null, 'Prüfe …', 'Das dauert ein paar Sekunden.'));
-  let d;
-  try { d = await api('/api/diagnose?speaker=' + encodeURIComponent(speaker())); }
-  catch (e) {
-    return $('diagnosis').replaceChildren(checkLine(false, 'Prüfung fehlgeschlagen', e.message));
-  }
-  const fetched = d.fetched_ago === null ? null : true;
-  const ago = d.fetched_ago === null ? '' : d.fetched_ago < 90 ? 'gerade eben'
-    : d.fetched_ago < 5400 ? `vor ${Math.round(d.fetched_ago / 60)} Minuten`
-    : `vor ${Math.round(d.fetched_ago / 3600)} Stunden`;
-  $('diagnosis').replaceChildren(
-    checkLine(d.youtube, 'Server → YouTube',
-      d.youtube ? 'Der Server erreicht YouTube.' : 'Der Server kommt nicht ins Internet zu YouTube.'),
-    checkLine(d.bot_protection, 'Bot-Schutz',
-      d.bot_protection ? 'Der PO-Token-Dienst läuft – YouTube hält den Server nicht für einen Bot.'
-        : 'Der PO-Token-Dienst läuft nicht. YouTube fragt dann eher „Bist du ein Bot?“ – Container neu starten oder ein YouTube-Konto hinterlegen.'),
-    checkLine(d.speaker, `Server → ${speaker()}`,
-      d.speaker ? 'Der Lautsprecher antwortet.' : 'Der Lautsprecher antwortet nicht (Port 1400).'),
-    checkLine(fetched, `${speaker()} → Server`,
-      fetched ? `Ein Lautsprecher hat zuletzt ${ago} Musik abgeholt.`
-        : `Seit dem Start hat noch kein Lautsprecher Musik abgeholt. Bleibt das nach dem Abspielen so, blockiert eine Firewall den Weg zu ${d.stream_base}.`),
-  );
-};
 
 $('setClearSearch').onclick = () => { store('recent', []); renderHome(); toast('Suchverlauf gelöscht'); };
 $('setClearHistory').onclick = async () => {
@@ -166,13 +137,13 @@ $('setClearCache').onclick = async () => {
 };
 
 // Progress of an in-app update, reported by the Android app.
-window.sonosytUpdateState = (state) => {
+window.sonosytUpdateState = (phase) => {
   const text = {
     downloading: 'Update wird geladen … Android fragt gleich nach der Installation.',
     permission: 'Bitte „Aus dieser Quelle zulassen“ einschalten und zurückkehren – dann geht es weiter.',
     failed: 'Das Update konnte nicht geladen werden. Über „Herunterladen“ im Browser klappt es auch.',
-  }[state];
-  if (text) toast(text, state === 'failed');
-  if (state === 'downloading') $('update').hidden = true;
-  if (state === 'failed') { $('update').hidden = false; $('updateLink').textContent = 'Herunterladen'; $('updateLink').onclick = null; }
+  }[phase];
+  if (text) toast(text, phase === 'failed');
+  if (phase === 'downloading') $('update').hidden = true;
+  if (phase === 'failed') { $('update').hidden = false; $('updateLink').textContent = 'Herunterladen'; $('updateLink').onclick = null; }
 };

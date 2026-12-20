@@ -1,23 +1,43 @@
+import { $, state } from './00-core.js';
+import { api, el, icon, isUrl, loading, store, thumbUrl, toast } from './01-helpers.js';
+import { showTabContent } from './04-tabs.js';
+import { closeSheet, enterResults, openSheet } from './05-navigation.js';
+import {
+  editPlaylist,
+  emptyArt,
+  greeting,
+  loadForYou,
+  loadLibrary,
+  playlist,
+  quickTile,
+  renderContinue,
+} from './07-library.js';
+import { loadCharts } from './08-charts.js';
+import { loadNewSongs, musicOnly, openArtist, paintFollow } from './11-radio-artists.js';
+import { hideSuggest, search } from './13-search.js';
+import { markCurrent, renderResults, trackCard, trackRow } from './14-track-rows.js';
+import { renderPresets } from './33-presets.js';
+
 // ---- optional YouTube sign-in ------------------------------------------------------------
 
-let ytConnected = false, ytLists = [], ytListsError = '';
-async function loadYoutube() {
+export let ytConnected = false, ytLists = [], ytListsError = '';
+export async function loadYoutube() {
   try { ytConnected = (await api('/api/youtube')).connected; } catch (e) { return; }
   $('ytState').textContent = ytConnected ? 'Verbunden – deine Listen stehen in der Bibliothek'
     : 'Optional: eigene Playlists, „Mag ich“, weniger Bot-Prüfungen';
   $('libYoutube').hidden = !ytConnected;
-  if (!ytConnected && libFilter === 'youtube') { libFilter = 'playlists'; renderLibrary(); }
+  if (!ytConnected && state.libFilter === 'youtube') { state.libFilter = 'playlists'; renderLibrary(); }
 }
 
-async function loadYoutubeLists() {
+export async function loadYoutubeLists() {
   ytListsError = '';
   try { ytLists = await api('/api/youtube/lists'); }
   catch (e) { ytLists = []; ytListsError = e.message; }
-  if (libFilter === 'youtube') renderLibrary();
+  if (state.libFilter === 'youtube') renderLibrary();
 }
 
 async function openYoutubeList(l) {
-  const seq = ++searchSeq;
+  const seq = ++state.searchSeq;
   showTabContent(false);
   $('resultsBox').hidden = true;
   loading(true);
@@ -25,13 +45,13 @@ async function openYoutubeList(l) {
   let found;
   try { found = await api('/api/search?limit=30&q=' + encodeURIComponent(l.url)); }
   catch (e) {
-    if (seq !== searchSeq) return;
+    if (seq !== state.searchSeq) return;
     loading(false); $('resultsBox').hidden = false;
     return toast(e.message, true);
   }
-  if (seq !== searchSeq) return;
-  view = {kind: 'search', term: l.url, more: true};
-  results = found;
+  if (seq !== state.searchSeq) return;
+  state.view = {kind: 'search', term: l.url, more: true};
+  state.results = found;
   showResults(l.title, found.length > 0);
   if (!found.length) toast('Diese Liste ist leer.');
 }
@@ -69,22 +89,22 @@ $('ytDisconnect').onclick = async () => {
   toast('YouTube-Konto getrennt');
 };
 
-function renderHome() {
+export function renderHome() {
   $('greeting').textContent = greeting();
   const seen = new Set();
-  const picks = [...library.favorites, ...library.history]
+  const picks = [...state.library.favorites, ...state.library.history]
     .filter((t) => !seen.has(t.id) && seen.add(t.id)).slice(0, 6);
   $('quick').hidden = picks.length < 2;
   $('quick').replaceChildren(...picks.map(quickTile));
-  $('plBox').hidden = !library.playlists.length;
-  $('playlists').replaceChildren(...library.playlists.map(playlistCard));
-  $('favBox').hidden = !library.favorites.length;
-  $('favorites').replaceChildren(...library.favorites.map(trackCard));
-  const history = library.history.slice(0, 12);
+  $('plBox').hidden = !state.library.playlists.length;
+  $('playlists').replaceChildren(...state.library.playlists.map(playlistCard));
+  $('favBox').hidden = !state.library.favorites.length;
+  $('favorites').replaceChildren(...state.library.favorites.map(trackCard));
+  const history = state.library.history.slice(0, 12);
   $('histBox').hidden = !history.length;
   $('history').replaceChildren(...history.map(trackCard));
-  $('welcome').hidden = library.favorites.length > 0 || library.history.length > 0
-    || library.playlists.length > 0 || !$('chartBox').hidden;
+  $('welcome').hidden = state.library.favorites.length > 0 || state.library.history.length > 0
+    || state.library.playlists.length > 0 || !$('chartBox').hidden;
   renderContinue();
   loadForYou();
   loadCharts(false);
@@ -110,13 +130,13 @@ function renderHome() {
   markCurrent();
 }
 
-let libFilter = store('libFilter') || 'playlists';
-function renderLibrary() {
+state.libFilter = store('libFilter') || 'playlists';
+export function renderLibrary() {
   document.querySelectorAll('#libFilters [data-lib]').forEach((b) => {
-    b.setAttribute('aria-pressed', b.dataset.lib === libFilter);
+    b.setAttribute('aria-pressed', b.dataset.lib === state.libFilter);
   });
   let nodes = [], empty = '';
-  if (libFilter === 'youtube') {
+  if (state.libFilter === 'youtube') {
     const list = el('div', 'artist-list');
     list.append(...ytLists.map((l) => {
       const b = el('button', 'artist-row yt-row');
@@ -130,39 +150,39 @@ function renderLibrary() {
     }));
     if (ytLists.length) nodes = [list];
     empty = ytListsError || 'Lädt deine YouTube-Listen …';
-  } else if (libFilter === 'artists') {
+  } else if (state.libFilter === 'artists') {
     const list = el('div', 'artist-list');
-    list.append(...(library.artists || []).map((name) => {
+    list.append(...(state.library.artists || []).map((name) => {
       const b = el('button', 'artist-row');
       b.append(el('span', 'avatar', name.slice(0, 1).toUpperCase()), el('span', '', name));
       b.onclick = () => openArtist(name);
       return b;
     }));
-    if ((library.artists || []).length) nodes = [list];
+    if ((state.library.artists || []).length) nodes = [list];
     empty = 'Du folgst noch keinem Künstler. Tippe in der Wiedergabe-Ansicht auf den Künstlernamen '
       + 'oder wähle im Menü eines Titels „Mehr von …“ – dort kannst du ihm folgen.';
-  } else if (libFilter === 'playlists') {
-    nodes = library.playlists.map(playlistRow);
+  } else if (state.libFilter === 'playlists') {
+    nodes = state.library.playlists.map(playlistRow);
     empty = 'Noch keine Playlists. Über die drei Punkte neben einem Titel legst du eine an.';
   } else {
-    const tracks = libFilter === 'favorites' ? library.favorites : library.history;
+    const tracks = state.libFilter === 'favorites' ? state.library.favorites : state.library.history;
     if (tracks.length) {
       const list = el('ul', 'tracklist');
       list.append(...tracks.map(trackRow));
       nodes = [list];
     }
-    empty = libFilter === 'favorites'
+    empty = state.libFilter === 'favorites'
       ? 'Noch keine Favoriten. Über die drei Punkte neben einem Titel merkst du ihn dir.'
       : 'Hier erscheint, was du zuletzt gehört hast.';
   }
   $('libList').replaceChildren(...nodes);
-  $('libEmpty').replaceChildren(emptyArt(libFilter), el('p', '', empty));
+  $('libEmpty').replaceChildren(emptyArt(state.libFilter), el('p', '', empty));
   $('libEmpty').hidden = nodes.length > 0;
 }
 document.querySelectorAll('#libFilters [data-lib]').forEach((b) => {
   b.onclick = () => {
-    libFilter = b.dataset.lib; store('libFilter', libFilter);
-    if (libFilter === 'youtube') loadYoutubeLists();
+    state.libFilter = b.dataset.lib; store('libFilter', state.libFilter);
+    if (state.libFilter === 'youtube') loadYoutubeLists();
     renderLibrary(); markCurrent();
   };
 });
@@ -200,10 +220,10 @@ function playlistCard(p) {
   return card;
 }
 
-function showHome() {
-  searchSeq++;   // a search still on its way must not reopen the result list
-  view = {kind: 'home'};
-  results = [];
+export function showHome() {
+  state.searchSeq++;   // a search still on its way must not reopen the result list
+  state.view = {kind: 'home'};
+  state.results = [];
   $('q').value = '';
   $('clear').hidden = true;
   hideSuggest();
@@ -215,22 +235,22 @@ function showHome() {
 }
 
 let heroKey = '';
-function paintHero() {
+export function paintHero() {
   let art = null, sub = '';
-  if (view.kind === 'playlist') {
-    const p = playlist(view.name);
+  if (state.view.kind === 'playlist') {
+    const p = playlist(state.view.name);
     if (p) art = mosaicFor(p);
-    sub = `Playlist · ${countText(results.length)}`;
-  } else if (view.kind === 'related' && view.seed) {
-    art = el('img'); art.src = thumbUrl(view.seed.id); art.alt = '';
-    sub = `${countText(results.length)} · ähnlich wie „${view.seed.title}“`;
-  } else if (view.kind === 'search') {
-    sub = results.length === 1 ? '1 Treffer' : `${results.length} Treffer`;
-  } else if (view.kind === 'artist') {
-    art = el('div', 'artist-art', (view.name || '?').slice(0, 1).toUpperCase());
-    sub = `Künstler · ${countText(results.length)}`;
+    sub = `Playlist · ${countText(state.results.length)}`;
+  } else if (state.view.kind === 'related' && state.view.seed) {
+    art = el('img'); art.src = thumbUrl(state.view.seed.id); art.alt = '';
+    sub = `${countText(state.results.length)} · ähnlich wie „${state.view.seed.title}“`;
+  } else if (state.view.kind === 'search') {
+    sub = state.results.length === 1 ? '1 Treffer' : `${state.results.length} Treffer`;
+  } else if (state.view.kind === 'artist') {
+    art = el('div', 'artist-art', (state.view.name || '?').slice(0, 1).toUpperCase());
+    sub = `Künstler · ${countText(state.results.length)}`;
   }
-  const key = [view.kind, view.name, $('count').textContent, results.slice(0, 4).map((t) => t.id)].join('|');
+  const key = [state.view.kind, state.view.name, $('count').textContent, state.results.slice(0, 4).map((t) => t.id)].join('|');
   if (key !== heroKey) {
     heroKey = key;
     $('heroArt').replaceChildren(...(art ? [art] : []));
@@ -239,18 +259,18 @@ function paintHero() {
   $('heroSub').textContent = sub;
 }
 
-function showResults(label, withAll) {
+export function showResults(label, withAll) {
   showTabContent(false);
   loading(false);
   $('count').textContent = label;
   $('all').hidden = !withAll;
   $('shuffleAll').hidden = !withAll;
-  $('delPlaylist').hidden = view.kind !== 'playlist';
-  $('musicOnly').hidden = !(view.kind === 'search' && !isUrl(view.term || ''));
+  $('delPlaylist').hidden = state.view.kind !== 'playlist';
+  $('musicOnly').hidden = !(state.view.kind === 'search' && !isUrl(state.view.term || ''));
   $('musicOnly').setAttribute('aria-pressed', musicOnly());
   $('musicOnly').textContent = 'Nur Musik';
-  $('followArtist').hidden = view.kind !== 'artist';
-  if (view.kind === 'artist') paintFollow();
+  $('followArtist').hidden = state.view.kind !== 'artist';
+  if (state.view.kind === 'artist') paintFollow();
   resetDelete();
   $('resultsBox').hidden = false;
   renderResults();
@@ -261,9 +281,9 @@ function showResults(label, withAll) {
 function openPlaylist(name) {
   const p = playlist(name);
   if (!p) return;
-  searchSeq++;
-  view = {kind: 'playlist', name};
-  results = p.tracks;
+  state.searchSeq++;
+  state.view = {kind: 'playlist', name};
+  state.results = p.tracks;
   $('q').value = '';
   $('clear').hidden = true;
   showResults(name, p.tracks.length > 0);
@@ -278,6 +298,6 @@ $('delPlaylist').onclick = async () => {
     $('delPlaylist').textContent = 'Wirklich löschen?';
     return setTimeout(() => { if (Date.now() - deleteArmed >= 4000) resetDelete(); }, 4100);
   }
-  const name = view.name;
+  const name = state.view.name;
   if (await editPlaylist(name, 'delete')) toast(`Playlist „${name}“ gelöscht`);
 };

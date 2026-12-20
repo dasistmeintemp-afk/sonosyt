@@ -1,8 +1,15 @@
+import { $, state } from './00-core.js';
+import { buzz } from './01-helpers.js';
+import { here } from './05-navigation.js';
+import { paintTitleBar } from './09-collapsing-title.js';
+import { showHome } from './12-youtube-account.js';
+import { loadOverview } from './32-rooms-tab.js';
+
 // ---- tabs: Start, Suchen, Bibliothek ------------------------------------------
 
-let currentTab = 'home';
+export let currentTab = 'home';
 
-function showTabContent(show) {
+export function showTabContent(show) {
   $('home').hidden = !show || currentTab !== 'home';
   $('searchHome').hidden = !show || currentTab !== 'search';
   $('roomsTab').hidden = !show || currentTab !== 'rooms';
@@ -10,7 +17,7 @@ function showTabContent(show) {
 }
 
 const FILLED = {home: '#i-home-f', library: '#i-library-f'};
-function markTab(name) {
+export function markTab(name) {
   currentTab = name;
   document.body.dataset.tab = name;
   document.querySelectorAll('#tabs [data-tab]').forEach((b) => {
@@ -23,8 +30,8 @@ function markTab(name) {
   requestAnimationFrame(paintTitleBar);
 }
 
-function selectTab(name) {
-  const again = currentTab === name && view.kind === 'home';
+export function selectTab(name) {
+  const again = currentTab === name && state.view.kind === 'home';
   markTab(name);
   buzz();
   if (here() === 'results') history.back();   // popstate then shows the tab
@@ -33,9 +40,11 @@ function selectTab(name) {
   if (name === 'rooms') loadOverview();
   if (name === 'search') {
     setTimeout(() => {   // only if nothing has happened in the meantime (e.g. a search already ran)
-      if (currentTab === 'search' && view.kind === 'home' && !$('q').value) $('q').focus();
+      if (currentTab === 'search' && state.view.kind === 'home' && !$('q').value) $('q').focus();
     }, 60);
   }
 }
 
 document.querySelectorAll('#tabs [data-tab]').forEach((b) => { b.onclick = () => selectTab(b.dataset.tab); });
+
+window.selectTab = selectTab;   // the Android app's shortcuts open a tab

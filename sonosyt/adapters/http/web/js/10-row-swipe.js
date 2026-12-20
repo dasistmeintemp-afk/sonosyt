@@ -1,3 +1,9 @@
+import { state } from './00-core.js';
+import { buzz, toast } from './01-helpers.js';
+import { isFavorite, toggleFavorite } from './07-library.js';
+import { renderResults } from './14-track-rows.js';
+import { play } from './16-playing.js';
+
 // ---- swipe on a list row: left = play next, right = favourite --------------------------------
 
 let rowSwipe = null, swipedAt = 0;
@@ -31,12 +37,15 @@ document.addEventListener('touchend', () => {
   li.style.setProperty('--dx', '0px');
   delete li.dataset.swipe;
   swipedAt = Date.now();   // the tap that may follow the swipe is not a tap
-  const t = results.find((r) => r.id === li.dataset.id) || [...library.history, ...library.favorites].find((r) => r.id === li.dataset.id);
+  const t = state.results.find((r) => r.id === li.dataset.id) || [...state.library.history, ...state.library.favorites].find((r) => r.id === li.dataset.id);
   if (!t || !action) return;
   buzz();
-  if (action === 'next') play([t.id], 'next', li);
-  else toggleFavorite(t).then(() => {
+  if (action === 'next') {
+    play([t.id], 'next', li);
+    return;
+  }
+  toggleFavorite(t).then(() => {
     toast(isFavorite(t.id) ? 'Zu den Favoriten' : 'Aus den Favoriten entfernt');
-    if (view.kind !== 'home') renderResults();
+    if (state.view.kind !== 'home') renderResults();
   });
 }, {passive: true});

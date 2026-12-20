@@ -1,3 +1,12 @@
+import { $, state } from './00-core.js';
+import { el, icon, toast } from './01-helpers.js';
+import { bridge } from './02-settings.js';
+import { closeSheet, leavePlayer, openSheet } from './05-navigation.js';
+import { editPlaylist, isFavorite, toggleFavorite } from './07-library.js';
+import { artistOf, openArtist, songTitle, startRadio } from './11-radio-artists.js';
+import { showRelated } from './13-search.js';
+import { play } from './16-playing.js';
+
 // ---- track menu -----------------------------------------------------------------------
 
 function menuItem(name, label, action) {
@@ -17,7 +26,7 @@ async function shareLink(t) {
   } catch (e) { toast(url); }
 }
 
-function openMenu(t, row, playlistsOnly) {
+export function openMenu(t, row, playlistsOnly) {
   $('plLabel').textContent = 'Playlist wählen';
   $('menuTitle').textContent = songTitle(t);
   const act = (fn) => () => { closeSheet(); fn(); };
@@ -41,8 +50,8 @@ function openMenu(t, row, playlistsOnly) {
       a.rel = 'noopener'; document.body.append(a); a.click(); a.remove();
     })),
   ];
-  if (view.kind === 'playlist') {
-    const name = view.name;
+  if (state.view.kind === 'playlist') {
+    const name = state.view.name;
     items.push(menuItem('close', `Aus „${name}“ entfernen`, act(async () => {
       if (await editPlaylist(name, 'remove', t)) toast(`Aus „${name}“ entfernt`);
     })));
@@ -55,7 +64,7 @@ function openMenu(t, row, playlistsOnly) {
     closeSheet();
     if (await editPlaylist(name, 'add', t)) toast(`Zu „${name.trim()}“ hinzugefügt`);
   };
-  $('plChoices').replaceChildren(...library.playlists.map((p) => {
+  $('plChoices').replaceChildren(...state.library.playlists.map((p) => {
     const b = el('button', 'pill', p.name);
     b.onclick = () => addTo(p.name);
     return b;

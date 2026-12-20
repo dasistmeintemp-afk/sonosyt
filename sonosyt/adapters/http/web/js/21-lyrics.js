@@ -1,8 +1,13 @@
+import { $, state } from './00-core.js';
+import { api, el, toast } from './01-helpers.js';
+import { control } from './16-playing.js';
+import { livePosition, nowTrack } from './22-player.js';
+
 // ---- lyrics ------------------------------------------------------------------------------
 
-let lyricsFor = null, lyricsData = null, lyricsLine = -1;
+export let lyricsFor = null, lyricsData = null, lyricsLine = -1;
 
-async function loadLyrics() {
+export async function loadLyrics() {
   const t = nowTrack();
   lyricsFor = t.id; lyricsData = null; lyricsLine = -1;
   $('lyricsTitle').textContent = t.title || 'Songtext';
@@ -26,7 +31,7 @@ function renderLyrics() {
   if (d.synced.length) {
     d.synced.forEach(([time, line]) => {
       const b = el('button', 'lyric', line);
-      b.onclick = () => { if (status && !status.live) { status.position = time; statusAt = Date.now(); control('seek', Math.floor(time)); } };
+      b.onclick = () => { if (state.status && !state.status.live) { state.status.position = time; state.statusAt = Date.now(); control('seek', Math.floor(time)); } };
       nodes.push(b);
     });
   } else {
@@ -56,21 +61,16 @@ function followLyrics() {
 }
 setInterval(followLyrics, 300);
 
-function openLyrics() {
-  if (!status || !status.video_id) return toast('Songtexte gibt es nur für YouTube-Titel.', true);
-  openSheet('lyricsSheet');
-  if (lyricsFor !== status.video_id) loadLyrics(); else renderLyrics();
-}
 
 // In the full-screen player the lyrics can take the cover's place (swipe up on the
 // cover, or the lyrics button); the same text as in the sheet, moved over.
-const lyricsInPlayer = () => $('player').classList.contains('lyrics-mode');
-function setLyricsMode(on) {
-  if (on && (!status || !status.video_id)) return toast('Songtexte gibt es nur für YouTube-Titel.', true);
+export const lyricsInPlayer = () => $('player').classList.contains('lyrics-mode');
+export function setLyricsMode(on) {
+  if (on && (!state.status || !state.status.video_id)) return toast('Songtexte gibt es nur für YouTube-Titel.', true);
   $('player').classList.toggle('lyrics-mode', on);
   if (on) {
     $('npLyricsView').append($('lyricsBody'));
-    if (lyricsFor !== status.video_id) loadLyrics(); else renderLyrics();
+    if (lyricsFor !== state.status.video_id) loadLyrics(); else renderLyrics();
   } else {
     $('lyricsSheet').append($('lyricsBody'));
   }

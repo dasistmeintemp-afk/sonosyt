@@ -223,9 +223,11 @@ class Handler(BaseHTTPRequestHandler):
             return self._live(m.group(2)) if m.group(1) == "live" else self._stream(m.group(2))
         if url.path in ("/", "/index.html"):
             return self._send_asset(assets.page(__version__), "text/html; charset=utf-8")
-        if url.path in assets.BUNDLES:
-            folder, content_type = assets.BUNDLES[url.path]
-            return self._send_asset(assets.bundle(folder), content_type)
+        if url.path == "/app.css":
+            return self._send_asset(assets.stylesheet(), assets.CSS)
+        if url.path.startswith("/js/"):
+            body = assets.module(url.path)
+            return self._send_asset(body, assets.JS) if body is not None else self._error(404, "not found")
         route = self.gets.get(url.path)
         if route is None:
             return self._error(404, "not found")

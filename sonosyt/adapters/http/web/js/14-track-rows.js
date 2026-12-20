@@ -1,6 +1,17 @@
+import { $, state } from './00-core.js';
+import { api, el, fmt, icon, isUrl, thumbUrl, toast } from './01-helpers.js';
+import { settings } from './02-settings.js';
+import { closeSheet, openSheet } from './05-navigation.js';
+import { applyLibrary, isFavorite } from './07-library.js';
+import { artistOf, isTopic, musicOnly, openArtist, songTitle, textKey } from './11-radio-artists.js';
+import { paintHero } from './12-youtube-account.js';
+import { openMenu } from './15-track-menu.js';
+import { play } from './16-playing.js';
+import { isPlaying } from './22-player.js';
+
 // ---- track rows ---------------------------------------------------------------------
 
-function trackRow(t) {
+export function trackRow(t) {
   const li = el('li', 'track');
   li.dataset.id = t.id;
   const main = el('button', 'main');
@@ -27,7 +38,7 @@ function trackRow(t) {
 }
 
 // Cards are square: a sharper (wide) picture, cropped to its middle.
-function thumbParts(t, big) {
+export function thumbParts(t, big) {
   const img = el('img'); img.alt = ''; img.loading = 'lazy';
   img.src = big ? `https://i.ytimg.com/vi/${t.id}/hq720.jpg` : thumbUrl(t.id);
   img.onerror = () => { if (big && !img.dataset.small) { img.dataset.small = 1; img.src = thumbUrl(t.id); } else img.remove(); };
@@ -38,7 +49,7 @@ function thumbParts(t, big) {
 }
 
 // Compact card for the home rails: cover on top, title below.
-function trackCard(t) {
+export function trackCard(t) {
   const li = el('li', 'track card');
   li.dataset.id = t.id;
   const main = el('button', 'main');
@@ -63,7 +74,7 @@ function trackCard(t) {
 function sectionHead(text) { return el('li', 'section-head', text); }
 
 function topHit(term) {
-  const songs = results.filter((t) => t.song || isTopic(t));
+  const songs = state.results.filter((t) => t.song || isTopic(t));
   if (!songs.length) return null;
   const name = artistOf(songs[0]), want = textKey(term), have = textKey(name);
   if (have.length < 3 || !(want.includes(have) || have.includes(want))) return null;
@@ -80,37 +91,37 @@ function topHit(term) {
   return li;
 }
 
-function renderResults() {
-  const split = view.kind === 'search' && musicOnly() && !isUrl(view.term || '');
-  const songs = split ? results.filter((t) => t.song || isTopic(t)) : [];
-  const videos = split ? results.filter((t) => !(t.song || isTopic(t))) : results;
+export function renderResults() {
+  const split = state.view.kind === 'search' && musicOnly() && !isUrl(state.view.term || '');
+  const songs = split ? state.results.filter((t) => t.song || isTopic(t)) : [];
+  const videos = split ? state.results.filter((t) => !(t.song || isTopic(t))) : state.results;
   if (split && songs.length && videos.length) {
-    const top = topHit(view.term);
+    const top = topHit(state.view.term);
     $('results').replaceChildren(...(top ? [top] : []), sectionHead('Songs'), ...songs.map(trackRow),
                                  sectionHead('Videos und Sets'), ...videos.map(trackRow));
   } else {
-    $('results').replaceChildren(...results.map(trackRow));
+    $('results').replaceChildren(...state.results.map(trackRow));
   }
   // rows come in one after another
   [...$('results').children].slice(0, 14).forEach((li, i) => { li.style.setProperty('--i', i); li.classList.add('appear'); });
-  $('more').hidden = !(view.kind === 'search' && !view.more);
-  $('savePlaylist').hidden = !(view.kind === 'search' && isUrl(view.term || '') && results.length > 1);
-  if (view.kind === 'playlist') {
-    $('count').textContent = view.name;
+  $('more').hidden = !(state.view.kind === 'search' && !state.view.more);
+  $('savePlaylist').hidden = !(state.view.kind === 'search' && isUrl(state.view.term || '') && state.results.length > 1);
+  if (state.view.kind === 'playlist') {
+    $('count').textContent = state.view.name;
     paintHero();
-    $('all').hidden = $('shuffleAll').hidden = !results.length;
-    $('emptyList').hidden = results.length > 0;
+    $('all').hidden = $('shuffleAll').hidden = !state.results.length;
+    $('emptyList').hidden = state.results.length > 0;
   } else {
     $('emptyList').hidden = true;
   }
   markCurrent();
 }
 
-function markCurrent() {
+export function markCurrent() {
   const playing = isPlaying();
   document.querySelectorAll('.tracklist .track:not(.skel-card)').forEach((li) => {
     if (!li.querySelector('.veil')) return;
-    const current = !!status && status.video_id === li.dataset.id;
+    const current = !!state.status && state.status.video_id === li.dataset.id;
     li.classList.toggle('current', current);
     li.classList.toggle('paused', current && !playing);
     const veil = li.querySelector('.veil');
@@ -128,14 +139,14 @@ function markCurrent() {
 }
 
 $('more').onclick = async () => {
-  const term = view.term;
+  const term = state.view.term;
   $('more').disabled = true;
   $('more').textContent = 'Lädt …';
   try {
     const found = await api('/api/search?limit=25&q=' + encodeURIComponent(term) + (musicOnly() ? '&music=1' : ''));
-    if (view.kind === 'search' && view.term === term) {
-      results = found;
-      view.more = true;
+    if (state.view.kind === 'search' && state.view.term === term) {
+      state.results = found;
+      state.view.more = true;
       paintHero();
       renderResults();
     }
@@ -145,7 +156,7 @@ $('more').onclick = async () => {
 };
 
 // Asks for a playlist name in the sheet, then stores these tracks under it.
-function saveAsPlaylist(ids, heading) {
+export function saveAsPlaylist(ids, heading) {
   if (!ids.length) return toast('Hier ist nichts zum Speichern.', true);
   $('menuTitle').textContent = heading;
   $('menuItems').hidden = true;
@@ -166,11 +177,11 @@ function saveAsPlaylist(ids, heading) {
   openSheet('menuSheet');
   setTimeout(() => $('plName').focus(), 250);
 }
-$('savePlaylist').onclick = () => saveAsPlaylist(results.map((t) => t.id), 'YouTube-Playlist speichern');
+$('savePlaylist').onclick = () => saveAsPlaylist(state.results.map((t) => t.id), 'YouTube-Playlist speichern');
 
-$('all').onclick = () => play(results.map((t) => t.id), 'now');
+$('all').onclick = () => play(state.results.map((t) => t.id), 'now');
 $('shuffleAll').onclick = () => {
-  const ids = results.map((t) => t.id);
+  const ids = state.results.map((t) => t.id);
   for (let i = ids.length - 1; i > 0; i--) {
     const j = Math.floor(Math.random() * (i + 1));
     [ids[i], ids[j]] = [ids[j], ids[i]];

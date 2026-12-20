@@ -8,8 +8,9 @@ install:            ## development setup (Python part; the browser tests need Pl
 	python3 -m venv .venv
 	$(PYTHON) -m pip install -e '.[dev]'
 
-lint:               ## code style and common mistakes
+lint:               ## code style and common mistakes (Python: Ruff, web UI: ESLint)
 	$(RUFF) check .
+	npx --no-install eslint
 
 test:               ## unit, HTTP and architecture tests
 	$(PYTHON) -m pytest -q

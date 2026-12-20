@@ -1,6 +1,16 @@
+import { $, state } from './00-core.js';
+import { api, buzz, loading, speaker, store, toast } from './01-helpers.js';
+import { settings } from './02-settings.js';
+import { showTabContent } from './04-tabs.js';
+import { loadLibrary, railSkeleton } from './07-library.js';
+import { renderLibrary, showHome, showResults } from './12-youtube-account.js';
+import { search } from './13-search.js';
+import { markCurrent, trackCard } from './14-track-rows.js';
+import { refreshStatus } from './22-player.js';
+
 // ---- songs, radio, artists -------------------------------------------------------------
 
-const musicOnly = () => settings.allVideos !== true;
+export const musicOnly = () => settings.allVideos !== true;
 $('musicOnly').onclick = () => {
   settings.allVideos = musicOnly();
   store('settings', settings);
@@ -10,8 +20,8 @@ $('musicOnly').onclick = () => {
 
 // Who sings it: an "Artist - Topic" channel names them, else an "Artist - Song" title does.
 const CHANNEL_SUFFIX = /\s*-\s*topic$|\s*vevo$|\s*official$|\s*music$/i;
-const textKey = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9äöüß]/g, '');
-const isTopic = (t) => /\s-\s*topic$/i.test(t.uploader || '');
+export const textKey = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9äöüß]/g, '');
+export const isTopic = (t) => /\s-\s*topic$/i.test(t.uploader || '');
 
 // "Artist - Song": the part before " - " names the artist - for song-length uploads,
 // or when it matches the channel (e.g. a long live set on the artist's own channel).
@@ -23,7 +33,7 @@ function artistInTitle(t) {
   return matches || !t.duration || t.duration <= 720;
 }
 
-function artistOf(t) {
+export function artistOf(t) {
   const up = (t.uploader || '').trim();
   if (isTopic(t)) return up.replace(/\s*-\s*topic$/i, '');
   if (artistInTitle(t)) return t.title.split(' - ')[0].split(/\s+(?:feat\.?|ft\.?|x|&|,)\s+/i)[0].trim();
@@ -33,14 +43,14 @@ function artistOf(t) {
 const DECORATION = /\s*[([](?:official\s*)?(?:music\s*|lyrics?\s*|lyric\s*|hd\s*|4k\s*|hq\s*)?(?:video|audio|visuali[sz]er|clip|musikvideo|video\s*oficial|clip\s*officiel|lyrics?|hd|4k|hq|remastered(?:\s*\d{4})?)(?:\s*hd|\s*4k)?[)\]]|\s*\|\s*official.*$|\s+-\s+official\s+(?:music\s+)?video$/gi;
 
 // The title as a music app shows it: no "Artist - " in front, no "(Official Video)".
-function songTitle(t) {
+export function songTitle(t) {
   let title = t.title || '';
   if (artistInTitle(t) && !isTopic(t)) title = title.split(' - ').slice(1).join(' - ');
   title = title.replace(DECORATION, '').replace(/^[\s|-]+|[\s|-]+$/g, '');
   return title || t.title || '';
 }
 
-async function startRadio(t, row) {
+export async function startRadio(t, row) {
   if (!speaker()) return toast('Kein Lautsprecher ausgewählt.', true);
   if (row) row.classList.add('busy');
   buzz();
@@ -53,11 +63,11 @@ async function startRadio(t, row) {
   refreshStatus();
 }
 
-const isFollowed = (name) => (library.artists || []).some((a) => a.toLowerCase() === String(name).toLowerCase());
+const isFollowed = (name) => (state.library.artists || []).some((a) => a.toLowerCase() === String(name).toLowerCase());
 
-async function openArtist(name) {
+export async function openArtist(name) {
   if (!name) return;
-  const seq = ++searchSeq;
+  const seq = ++state.searchSeq;
   $('q').value = ''; $('clear').hidden = true;
   showTabContent(false);
   $('resultsBox').hidden = true;
@@ -66,35 +76,35 @@ async function openArtist(name) {
   let page;
   try { page = await api('/api/artist?name=' + encodeURIComponent(name)); }
   catch (e) {
-    if (seq !== searchSeq) return;
+    if (seq !== state.searchSeq) return;
     loading(false);
-    if (view.kind === 'home') showHome(); else $('resultsBox').hidden = false;
+    if (state.view.kind === 'home') showHome(); else $('resultsBox').hidden = false;
     return toast(e.message, true);
   }
-  if (seq !== searchSeq) return;
+  if (seq !== state.searchSeq) return;
   if (!page.tracks.length) {
     loading(false);
-    if (view.kind === 'home') showHome(); else $('resultsBox').hidden = false;
+    if (state.view.kind === 'home') showHome(); else $('resultsBox').hidden = false;
     return toast(`Keine Songs von ${name} gefunden.`, true);
   }
-  view = {kind: 'artist', name: page.name};
-  results = page.tracks;
+  state.view = {kind: 'artist', name: page.name};
+  state.results = page.tracks;
   showResults(page.name, true);
 }
 
-function paintFollow() {
-  const on = isFollowed(view.name);
+export function paintFollow() {
+  const on = isFollowed(state.view.name);
   $('followArtist').setAttribute('aria-pressed', on);
   $('followArtist').querySelector('span').textContent = on ? 'Folge ich' : 'Folgen';
   $('followArtist').querySelector('use').setAttribute('href', on ? '#i-check' : '#i-plus');
 }
 
 $('followArtist').onclick = async () => {
-  const name = view.name, on = !isFollowed(name);
+  const name = state.view.name, on = !isFollowed(name);
   buzz();
   try {
     const r = await api('/api/follow', {name, on});
-    library.artists = r.artists;
+    state.library.artists = r.artists;
     paintFollow();
     toast(on ? `Du folgst ${name} – neue Songs erscheinen auf „Start“` : `Du folgst ${name} nicht mehr`);
     newSongs.at = 0;
@@ -104,8 +114,8 @@ $('followArtist').onclick = async () => {
 
 // "Neu von deinen Künstlern": the server looks them up in the background.
 let newSongs = {items: [], at: 0, polls: 0};
-async function loadNewSongs(again) {
-  if (!(library.artists || []).length) { newSongs = {items: [], at: 0, polls: 0}; return renderNewSongs(); }
+export async function loadNewSongs(again) {
+  if (!(state.library.artists || []).length) { newSongs = {items: [], at: 0, polls: 0}; return renderNewSongs(); }
   if (!again && Date.now() - newSongs.at < 15 * 60 * 1000) return renderNewSongs();
   try {
     const data = await api('/api/artists/new');
@@ -113,7 +123,7 @@ async function loadNewSongs(again) {
   } catch (e) { /* keep what we had */ }
   renderNewSongs();
   if ((newSongs.pending || []).length && newSongs.polls < 10) {
-    setTimeout(() => { if (view.kind === 'home' && !document.hidden) loadNewSongs(true); }, 5000);
+    setTimeout(() => { if (state.view.kind === 'home' && !document.hidden) loadNewSongs(true); }, 5000);
   }
 }
 

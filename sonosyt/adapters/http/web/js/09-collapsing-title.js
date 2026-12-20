@@ -1,9 +1,11 @@
+import { $ } from './00-core.js';
+
 // ---- the page title shrinks while scrolling and then moves into the top bar ----------------
 
 function visibleTitle() {
   return [...document.querySelectorAll('main .page-title')].find((h) => h.offsetParent !== null);
 }
-function paintTitleBar() {
+export function paintTitleBar() {
   const top = document.querySelector('.top');
   const title = visibleTitle();
   const y = window.scrollY;

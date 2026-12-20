@@ -369,15 +369,17 @@ sonosyt/
       assets.py        liefert die Oberfläche aus
       web/index.html   nur das Markup
       web/css/NN-*.css Gestaltung, eine Datei je Bereich
-      web/js/NN-*.js   Verhalten, eine Datei je Bereich
+      web/js/*.js      Verhalten: ES-Module, eine Datei je Bereich (Einstieg: main.js)
     cli.py           Kommandozeile (eingehend)
   bootstrap.py     Composition Root: erzeugt die Adapter und verbindet sie mit den Ports
 ```
 
 Die Oberfläche ist in kleine Dateien je Thema aufgeteilt (Suche, Player, Kapitel, Räume …).
-Der Server setzt sie in der Reihenfolge ihrer Nummern zu `/app.css` und `/app.js` zusammen –
-ohne Build-Schritt; die Versionsnummer in den Adressen sorgt dafür, dass Browser und App nach
-einem Update die neuen Dateien laden. Abhängigkeiten zwischen Adaptern laufen ausschließlich
+Das Verhalten sind ES-Module mit ausdrücklichen `import`/`export`; was mehrere Module lesen und
+ändern (laufender Titel, Bibliothek, Suchergebnisse …), liegt in einem gemeinsamen `state`-Objekt
+in `00-core.js`. Die Gestaltung setzt der Server in der Reihenfolge der Nummern zu `/app.css`
+zusammen – ohne Build-Schritt; die Versionsnummer in den Adressen sorgt dafür, dass Browser und
+App nach einem Update die neuen Dateien laden. ESLint (`eslint.config.mjs`) prüft die Module. Abhängigkeiten zwischen Adaptern laufen ausschließlich
 über den Composition Root (z. B. bekommt alles, was yt-dlp aufruft, die optionale Anmeldung
 von dort übergeben) – es gibt keinen globalen Zustand.
 
@@ -390,15 +392,15 @@ durch Fakes ersetzt.
 ```sh
 make install     # .venv mit allen Entwickler-Werkzeugen
 make check       # alles, was GitHub bei jedem Push prüft:
-                 #   make lint  – Ruff (Stil, typische Fehler, Komplexität)
+                 #   make lint  – Ruff (Python) und ESLint (Oberfläche)
                  #   make test  – Unit-, HTTP- und Architektur-Tests (pytest)
                  #   make e2e   – die Oberfläche in Chromium gegen den Simulator
 make simulator   # Oberfläche mit simulierten Lautsprechern: http://127.0.0.1:8397/
 ```
 
-Die Browser-Tests (`tests/e2e/ui.test.cjs`) brauchen Node 22 und Playwright mit Chromium
-(`npm install --no-save playwright && npx playwright install chromium`), für die Video-Tests
-außerdem ffmpeg. Der Simulator (`tests/e2e/simulator.py`) startet den echten Server; ersetzt
+Die Browser-Tests (`tests/e2e/ui.test.cjs`) und ESLint brauchen Node 22
+(`npm install --no-save playwright eslint@9 globals@15 && npx playwright install chromium`),
+die Video-Tests außerdem ffmpeg. Der Simulator (`tests/e2e/simulator.py`) startet den echten Server; ersetzt
 sind nur Lautsprecher, YouTube, Video und Charts.
 
 Auf GitHub laufen bei jedem Push: Lint und Tests, die Browser-Tests, ein Test des Docker-Images

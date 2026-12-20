@@ -1,17 +1,17 @@
-const $ = (id) => document.getElementById(id);
+// Shared, changing state of the UI (several modules read and change it).
+export const state = {};
 
-let results = [];
-let view = {kind: 'home'};   // 'home' | 'search' | 'playlist' (+ name)
-let library = {favorites: [], history: [], playlists: []};
-let status = null;        // last /api/status answer
-let statusAt = 0;         // when it arrived (ms)
-let seeking = false;
-let dragging = false;
-let offline = 0;          // failed status polls in a row
-const SKELETON = '<div class="skel"><i class="t"></i><div class="l"><i></i><i></i></div></div>'.repeat(6);
-const thumbUrl = (id) => `https://i.ytimg.com/vi/${id}/mqdefault.jpg`;
-function buzz() { try { if (settings.haptics && navigator.vibrate) navigator.vibrate(10); } catch (e) {} }
-function loading(on) { $('searching').innerHTML = on ? SKELETON : ''; $('searching').hidden = !on; }
-let volume = null;        // what the slider shows; null until known
-let volumeTouched = 0;    // ignore server values briefly after a local change
-let volumeWanted = null, volumeSending = false;
+export const $ = (id) => document.getElementById(id);
+
+state.results = [];
+state.view = {kind: 'home'};   // 'home' | 'search' | 'playlist' (+ name)
+state.library = {favorites: [], history: [], playlists: []};
+state.status = null;        // last /api/status answer
+state.statusAt = 0;         // when it arrived (ms)
+state.seeking = false;
+state.dragging = false;
+state.offline = 0;          // failed status polls in a row
+state.volume = null;        // what the slider shows; null until known
+state.volumeTouched = 0;    // ignore server values briefly after a local change
+state.volumeWanted = null;
+state.volumeSending = false;

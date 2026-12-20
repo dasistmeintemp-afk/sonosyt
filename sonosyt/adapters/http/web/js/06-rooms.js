@@ -1,9 +1,14 @@
+import { $, state } from './00-core.js';
+import { api, el, speaker, store, toast } from './01-helpers.js';
+import { showTabContent } from './04-tabs.js';
+import { refreshStatus } from './22-player.js';
+
 // ---- rooms -------------------------------------------------------------------
 
 let speakerList = [];
 
 // "Familienzimmer +1" on the player's room button, a count on the mini player's.
-function paintGroupButtons() {
+export function paintGroupButtons() {
   const me = speakerList.find((s) => s.name === speaker());
   const extra = me ? Math.max(0, me.group.length - 1) : 0;
   $('npRoomsLabel').textContent = speaker() + (extra ? ` +${extra}` : '');
@@ -18,7 +23,7 @@ function tellApp() {
   try { if (window.SonosytApp && speaker()) window.SonosytApp.setSpeaker(speaker()); } catch (e) {}
 }
 
-async function loadSpeakers(refresh) {
+export async function loadSpeakers(refresh) {
   let list = [];
   try {
     list = await api('/api/speakers' + (refresh ? '?refresh=1' : ''));
@@ -32,7 +37,7 @@ async function loadSpeakers(refresh) {
   }));
   if (list.some((s) => s.name === saved)) $('speaker').value = saved;
   $('noSpeakers').hidden = list.length > 0;
-  showTabContent(list.length > 0 && view.kind === 'home');
+  showTabContent(list.length > 0 && state.view.kind === 'home');
   $('player').hidden = !list.length;
   tellApp();
   await refreshStatus();
@@ -41,7 +46,7 @@ async function loadSpeakers(refresh) {
 $('speaker').onchange = () => {
   store('speaker', speaker());
   tellApp();
-  status = null; volume = null;
+  state.status = null; state.volume = null;
   refreshStatus();
 };
 $('retry').onclick = () => loadSpeakers(true);

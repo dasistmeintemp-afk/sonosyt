@@ -1,7 +1,13 @@
+import { $, state } from './00-core.js';
+import { api, buzz, el, fill, icon, speaker, thumbUrl, toast } from './01-helpers.js';
+import { currentTab } from './04-tabs.js';
+import { expandPlayer } from './05-navigation.js';
+import { refreshStatus } from './22-player.js';
+
 // ---- rooms tab ---------------------------------------------------------------------------
 
 let overview = [];
-async function loadOverview() {
+export async function loadOverview() {
   try { overview = await api('/api/system'); } catch (e) { return; }
   renderOverview();
 }
@@ -57,7 +63,7 @@ function roomCard(g) {
   slider.onchange = async () => {
     try { await api('/api/control', {speaker: g.name, volume: Number(slider.value)}); }
     catch (e) { toast(e.message, true); }
-    if (g.name === speaker()) { volumeTouched = 0; refreshStatus(); }
+    if (g.name === speaker()) { state.volumeTouched = 0; refreshStatus(); }
   };
   vol.append(slider, num);
   card.append(head, row, vol);
@@ -71,7 +77,7 @@ function renderOverview() {
   $('roomCards').replaceChildren(...overview.map(roomCard));
 }
 
-function chooseRoom(name, quiet) {
+export function chooseRoom(name, quiet) {
   if (![...$('speaker').options].some((o) => o.value === name) || name === speaker()) return renderOverview();
   $('speaker').value = name;
   $('speaker').onchange();
@@ -87,4 +93,4 @@ $('pauseAll').onclick = async () => {
   } catch (e) { toast(e.message, true); }
   setTimeout(() => { loadOverview(); refreshStatus(); }, 400);
 };
-setInterval(() => { if (currentTab === 'rooms' && view.kind === 'home' && !document.hidden) loadOverview(); }, 3000);
+setInterval(() => { if (currentTab === 'rooms' && state.view.kind === 'home' && !document.hidden) loadOverview(); }, 3000);

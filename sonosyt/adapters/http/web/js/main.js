@@ -1,0 +1,37 @@
+// The web UI: every part, in the order they set themselves up.
+
+import './00-core.js';
+import './01-helpers.js';
+import './02-settings.js';
+import './03-cover-colour.js';
+import './04-tabs.js';
+import './05-navigation.js';
+import './06-rooms.js';
+import './07-library.js';
+import './08-charts.js';
+import './09-collapsing-title.js';
+import './10-row-swipe.js';
+import './11-radio-artists.js';
+import './12-youtube-account.js';
+import './13-search.js';
+import './14-track-rows.js';
+import './15-track-menu.js';
+import './16-playing.js';
+import './17-up-next.js';
+import './18-chapters.js';
+import './19-video.js';
+import './20-fullscreen.js';
+import './21-lyrics.js';
+import './22-player.js';
+import './23-volume.js';
+import './24-queue.js';
+import './25-playback-options.js';
+import './26-rooms-sheet.js';
+import './27-settings-sheet.js';
+import './28-alarms.js';
+import './29-server-updates.js';
+import './30-keyboard.js';
+import './31-app-update.js';
+import './32-rooms-tab.js';
+import './33-presets.js';
+import './34-start.js';

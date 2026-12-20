@@ -1,3 +1,9 @@
+import { $, state } from './00-core.js';
+import { api, buzz, el, store, toast } from './01-helpers.js';
+import { bridge } from './02-settings.js';
+import { selectTab } from './04-tabs.js';
+import { renderHome } from './12-youtube-account.js';
+
 // ---- app update hint ----------------------------------------------------------------------------
 
 // The APK is installed by hand, so nothing updates it. Inside the app, compare its
@@ -31,7 +37,7 @@ function installApp(latest) {
   else window.open(latest.url, '_blank');
 }
 
-async function checkAppUpdate() {
+export async function checkAppUpdate() {
   const current = appVersion();
   if (!current) return;
   const latest = await latestApp(false);
@@ -93,5 +99,5 @@ $('checkUpdates').onclick = async () => {
 $('welcomeSearch').onclick = () => selectTab('search');
 $('clearRecent').onclick = () => { store('recent', []); renderHome(); toast('Suchverlauf gelöscht'); };
 document.querySelectorAll('[data-lib-link]').forEach((b) => {
-  b.onclick = () => { libFilter = b.dataset.libLink; store('libFilter', libFilter); selectTab('library'); };
+  b.onclick = () => { state.libFilter = b.dataset.libLink; store('libFilter', state.libFilter); selectTab('library'); };
 });

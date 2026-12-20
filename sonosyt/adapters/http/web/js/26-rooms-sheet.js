@@ -1,3 +1,10 @@
+import { $, state } from './00-core.js';
+import { api, buzz, el, fill, icon, speaker, toast } from './01-helpers.js';
+import { closeSheet, openSheet } from './05-navigation.js';
+import { loadSpeakers } from './06-rooms.js';
+import { refreshStatus } from './22-player.js';
+import { loadOverview } from './32-rooms-tab.js';
+
 // ---- rooms sheet ----------------------------------------------------------------------------
 
 // The room picker: tick rooms, then "Übernehmen" applies all changes at once.
@@ -64,7 +71,7 @@ $('applyRooms').onclick = async () => {
   }
 };
 
-function openRoomPicker() {
+export function openRoomPicker() {
   $('rooms').replaceChildren();
   $('applyRooms').disabled = true;
   openSheet('roomSheet');
@@ -95,7 +102,7 @@ function roomRow(room) {
     try {
       await api('/api/control', {speaker: room.name, volume: Number(slider.value), single: true});
     } catch (e) { toast(e.message, true); }
-    volumeTouched = 0;
+    state.volumeTouched = 0;
     refreshStatus();
   };
   vol.append(slider, num);

@@ -1,30 +1,40 @@
+import { $, state } from './00-core.js';
+import { api, el, toast } from './01-helpers.js';
+import { settings } from './02-settings.js';
+import { leaveResults } from './05-navigation.js';
+import { songTitle } from './11-radio-artists.js';
+import { renderHome } from './12-youtube-account.js';
+import { markCurrent, renderResults, thumbParts, trackCard } from './14-track-rows.js';
+import { openMenu } from './15-track-menu.js';
+import { play } from './16-playing.js';
+
 // ---- library: favourites, history, playlists -------------------------------------
 
-const isFavorite = (id) => library.favorites.some((t) => t.id === id);
-const playlist = (name) => library.playlists.find((p) => p.name === name);
+export const isFavorite = (id) => state.library.favorites.some((t) => t.id === id);
+export const playlist = (name) => state.library.playlists.find((p) => p.name === name);
 
 let libraryKey = '';
-function applyLibrary(data) {
+export function applyLibrary(data) {
   const key = JSON.stringify(data);
   if (key === libraryKey) return;   // nothing new: leave lists and their scroll positions alone
   libraryKey = key;
-  library = {favorites: [], history: [], playlists: [], ...data};
-  if (view.kind === 'playlist') {
-    const current = playlist(view.name);
+  state.library = {favorites: [], history: [], playlists: [], ...data};
+  if (state.view.kind === 'playlist') {
+    const current = playlist(state.view.name);
     if (!current) return leaveResults();
-    results = current.tracks;
+    state.results = current.tracks;
     renderResults();
-  } else if (view.kind !== 'home') {
+  } else if (state.view.kind !== 'home') {
     renderResults();
   }
   renderHome();
 }
 
-async function loadLibrary() {
+export async function loadLibrary() {
   try { applyLibrary(await api('/api/library')); } catch (e) { /* keep what we have */ }
 }
 
-async function toggleFavorite(t) {
+export async function toggleFavorite(t) {
   const on = !isFavorite(t.id);
   try {
     applyLibrary(await api('/api/favorite', {id: t.id, favorite: on}));
@@ -32,20 +42,20 @@ async function toggleFavorite(t) {
   } catch (e) { toast(e.message, true); }
 }
 
-async function editPlaylist(name, op, t) {
+export async function editPlaylist(name, op, t) {
   try {
     applyLibrary(await api('/api/playlist', {name, op, id: t && t.id}));
     return true;
   } catch (e) { toast(e.message, true); return false; }
 }
 
-function greeting() {
+export function greeting() {
   const hour = new Date().getHours();
   return hour >= 5 && hour < 11 ? 'Guten Morgen' : hour >= 11 && hour < 18 ? 'Guten Tag' : 'Guten Abend';
 }
 
 // Small tile for the quick-pick grid at the top of Start.
-function quickTile(t) {
+export function quickTile(t) {
   const li = el('li', 'track');
   li.dataset.id = t.id;
   const main = el('button', 'main');
@@ -61,14 +71,14 @@ function quickTile(t) {
   return li;
 }
 
-function restartAnimation(node, name) {
+export function restartAnimation(node, name) {
   node.classList.remove(name);
   void node.offsetWidth;   // so the same animation can play again
   node.classList.add(name);
 }
 
 // A small drawing for empty lists: a record with notes, in the accent colour.
-function emptyArt(kind) {
+export function emptyArt(kind) {
   const ns = 'http://www.w3.org/2000/svg';
   const svg = document.createElementNS(ns, 'svg');
   svg.setAttribute('viewBox', '0 0 120 96');
@@ -87,16 +97,16 @@ function emptyArt(kind) {
 }
 
 // "Weiterhören": long videos begun but not finished, with how far they got.
-function renderContinue() {
-  const items = (library.continue || []).slice(0, 10);
+export function renderContinue() {
+  const items = (state.library.continue || []).slice(0, 10);
   $('contBox').hidden = !items.length;
   $('continue').replaceChildren(...items.map((t) => {
     const card = trackCard(t);
     const thumb = card.querySelector('.thumb');
     const bar = el('div', 'progress');
-    const fill = el('i');
-    fill.style.width = Math.min(100, (t.position / t.duration) * 100).toFixed(1) + '%';
-    bar.append(fill);
+    const done = el('i');
+    done.style.width = Math.min(100, (t.position / t.duration) * 100).toFixed(1) + '%';
+    bar.append(done);
     thumb.append(bar);
     const dur = thumb.querySelector('.dur');
     if (dur) dur.textContent = `noch ${Math.max(1, Math.round((t.duration - t.position) / 60))} Min`;
@@ -106,7 +116,7 @@ function renderContinue() {
 }
 
 // Grey placeholder cards while a rail is still loading, so nothing jumps in later.
-function railSkeleton(n = 4) {
+export function railSkeleton(n = 4) {
   return Array.from({length: n}, () => {
     const li = el('li', 'track card skel-card');
     li.setAttribute('aria-hidden', 'true');
@@ -117,9 +127,9 @@ function railSkeleton(n = 4) {
 
 // "Für dich": what YouTube would play after the most recent track. Fetched again
 // only when that track changes, and at most every ten minutes.
-let forYou = {seed: null, title: '', tracks: [], at: 0, busy: false};
-async function loadForYou() {
-  const seed = library.history[0];
+const forYou = {seed: null, title: '', tracks: [], at: 0, busy: false};
+export async function loadForYou() {
+  const seed = state.library.history[0];
   if (!seed) { forYou.tracks = []; return renderForYou(); }
   const stale = forYou.seed !== seed.id && Date.now() - forYou.at > 10 * 60 * 1000;
   if ((forYou.seed === null || stale) && !forYou.busy) {
@@ -135,10 +145,10 @@ async function loadForYou() {
 }
 
 function renderForYou() {
-  const known = new Set(library.history.slice(0, 12).map((t) => t.id));
+  const known = new Set(state.library.history.slice(0, 12).map((t) => t.id));
   const tracks = forYou.tracks.filter((t) => !t.live && !known.has(t.id)).slice(0, 12);
   $('forYouBox').hidden = !tracks.length;
-  $('forYouWhy').textContent = forYou.title ? `Passend zu „${songTitle({title: forYou.title, uploader: (library.history[0] || {}).uploader})}“` : '';
+  $('forYouWhy').textContent = forYou.title ? `Passend zu „${songTitle({title: forYou.title, uploader: (state.library.history[0] || {}).uploader})}“` : '';
   $('forYou').replaceChildren(...tracks.map(trackCard));
   markCurrent();
 }

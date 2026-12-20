@@ -1,9 +1,16 @@
+import { $, state } from './00-core.js';
+import { buzz, el, icon } from './01-helpers.js';
+import { bridge } from './02-settings.js';
+import { here } from './05-navigation.js';
+import { nv } from './19-video.js';
+import { isPlaying, refreshStatus } from './22-player.js';
+
 // ---- full screen video ---------------------------------------------------------------------
 // In the Android app the app itself goes full screen and turns to landscape; in a
 // browser the page asks for full screen. Back, Esc or the button leave it again.
 
-const isFullscreen = () => $('player').classList.contains('fullscreen');
-function fullButton() {
+export const isFullscreen = () => $('player').classList.contains('fullscreen');
+export function fullButton() {
   const b = el('button', '');
   b.id = 'npFull';
   b.append(icon(isFullscreen() ? 'full-exit' : 'full'));
@@ -15,7 +22,7 @@ function paintFullButton() {
   const old = $('npFull');
   if (old) old.replaceWith(fullButton());
 }
-function setFullscreen(on) {
+export function setFullscreen(on) {
   if (on === isFullscreen() || (on && !$('player').classList.contains('video'))) return;
   $('player').classList.toggle('fullscreen', on);
   if (window.SonosytApp && window.SonosytApp.setFullscreen) {
@@ -53,4 +60,4 @@ $('player').addEventListener('click', (e) => {   // while the controls show: usi
 });
 
 // More frequent position reports while the picture is shown: the closer the clock.
-setInterval(() => { if (nv && isPlaying() && Date.now() - statusAt > 1200) refreshStatus(); }, 1500);
+setInterval(() => { if (nv && isPlaying() && Date.now() - state.statusAt > 1200) refreshStatus(); }, 1500);

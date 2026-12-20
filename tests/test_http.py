@@ -784,3 +784,16 @@ def test_long_video_not_converted_yet_resumes_once_ready(srv):
             break
         __import__("time").sleep(0.05)
     assert ("Küche", "seek", 1800) in sonos.controls
+
+
+def test_web_ui_assets(srv):
+    base, _, _ = srv
+    status, headers, page = call(base + "/")
+    assert status == 200 and b'type="module" src="js/main.js?v=' in page and b"{{version}}" not in page
+    status, headers, body = call(base + "/js/main.js")
+    assert status == 200 and headers["Content-Type"].startswith("text/javascript") and b"import './00-core.js'" in body
+    assert call(base + "/js/00-core.js")[0] == 200
+    status, headers, css = call(base + "/app.css")
+    assert status == 200 and b"/* 00-design-tokens.css */" in css
+    for bad in ("/js/../server.py", "/js/missing.js", "/js/%2e%2e/x.js", "/js/Main.JS"):
+        assert call(base + bad)[0] == 404, bad

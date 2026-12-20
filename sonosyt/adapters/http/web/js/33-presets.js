@@ -1,12 +1,19 @@
+import { $, state } from './00-core.js';
+import { api, buzz, el, fill, icon, speaker, toast } from './01-helpers.js';
+import { closeSheet, openSheet } from './05-navigation.js';
+import { refreshStatus } from './22-player.js';
+import { option, sourceText } from './28-alarms.js';
+import { chooseRoom, loadOverview } from './32-rooms-tab.js';
+
 // ---- presets ---------------------------------------------------------------------------
 
 let presets = [], editingPreset = null;
-async function loadPresets() {
+export async function loadPresets() {
   try { presets = await api('/api/presets'); } catch (e) { presets = []; }
   renderPresets();
 }
 
-function renderPresets() {
+export function renderPresets() {
   const cards = presets.map((p) => {
     const card = el('button', 'preset');
     card.setAttribute('aria-label', `Voreinstellung ${p.name} starten`);
@@ -39,19 +46,19 @@ function renderPresets() {
     intro.onclick = () => editPreset(null);
     $('presets').replaceChildren(intro);
   }
-  $('presetBox').hidden = !presets.length && !library.favorites.length && !library.playlists.length;
+  $('presetBox').hidden = !presets.length && !state.library.favorites.length && !state.library.playlists.length;
 }
 
-function fillSourceOptions(select, src) {
+export function fillSourceOptions(select, src) {
   const sources = [option('favorites', 'Favoriten')];
-  library.playlists.forEach((p) => sources.push(option('playlist:' + p.name, 'Playlist: ' + p.name)));
+  state.library.playlists.forEach((p) => sources.push(option('playlist:' + p.name, 'Playlist: ' + p.name)));
   select.replaceChildren(...sources);
   const current = src.type === 'playlist' ? 'playlist:' + src.name : 'favorites';
   if (![...select.options].some((o) => o.value === current)) select.append(option(current, sourceText(src)));
   select.value = current;
 }
 
-function sourceFromSelect(select, fallback) {
+export function sourceFromSelect(select, fallback) {
   const [type, ...rest] = select.value.split(':');
   const value = rest.join(':');
   if (type === 'playlist') return {type, name: value};
@@ -59,8 +66,8 @@ function sourceFromSelect(select, fallback) {
 }
 
 function editPreset(p) {
-  editingPreset = p ? {...p} : {name: '', rooms: [speaker()], source: {type: library.playlists.length ? 'playlist' : 'favorites',
-                                    name: (library.playlists[0] || {}).name}, volume: null, shuffle: false};
+  editingPreset = p ? {...p} : {name: '', rooms: [speaker()], source: {type: state.library.playlists.length ? 'playlist' : 'favorites',
+                                    name: (state.library.playlists[0] || {}).name}, volume: null, shuffle: false};
   $('presetTitle').textContent = p ? 'Voreinstellung bearbeiten' : 'Neue Voreinstellung';
   $('prName').value = editingPreset.name;
   fillSourceOptions($('prSource'), editingPreset.source.type === 'playlist' && !editingPreset.source.name

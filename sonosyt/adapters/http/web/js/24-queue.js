@@ -1,12 +1,19 @@
+import { $, state } from './00-core.js';
+import { api, el, icon, speaker, toast } from './01-helpers.js';
+import { closeSheet, openSheet } from './05-navigation.js';
+import { saveAsPlaylist } from './14-track-rows.js';
+import { control } from './16-playing.js';
+import { refreshStatus } from './22-player.js';
+
 // ---- queue -------------------------------------------------------------------------------
 
 let queueKey = '';
-async function loadQueue(fresh) {
+export async function loadQueue(fresh) {
   let items = [];
   try { items = await api('/api/queue?speaker=' + encodeURIComponent(speaker())); }
   catch (e) { return toast(e.message, true); }
-  if (dragging) return;
-  const current = status ? status.queue_position : 0;
+  if (state.dragging) return;
+  const current = state.status ? state.status.queue_position : 0;
   const key = JSON.stringify(items) + '|' + current;
   if (!fresh && key === queueKey) return;   // unchanged: keep the list (and its scroll) as it is
   queueKey = key;
@@ -49,7 +56,7 @@ function enableDrag(handle, li, index) {
   handle.onpointerdown = (down) => {
     down.preventDefault();
     handle.setPointerCapture(down.pointerId);
-    dragging = true;
+    state.dragging = true;
     li.classList.add('dragging');
     const scroller = $('queue').closest('.body');
     const others = [...$('queue').children].filter((r) => r !== li);
@@ -83,14 +90,14 @@ function enableDrag(handle, li, index) {
         $('queue').insertBefore(li, others[target] || null);
         await control('move', index, target);
       }
-      dragging = false;
+      state.dragging = false;
       await refreshStatus();
       loadQueue();
     };
   };
 }
 
-function openQueue() {
+export function openQueue() {
   $('queue').replaceChildren();
   openSheet('sheet');
   loadQueue(true);

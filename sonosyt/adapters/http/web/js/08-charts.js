@@ -1,7 +1,15 @@
+import { $, state } from './00-core.js';
+import { api, buzz, el, speaker, toast } from './01-helpers.js';
+import { settings } from './02-settings.js';
+import { loadLibrary, railSkeleton } from './07-library.js';
+import { markCurrent, trackCard } from './14-track-rows.js';
+import { play } from './16-playing.js';
+import { refreshStatus } from './22-player.js';
+
 // ---- charts: what is played most right now, found on YouTube by the server ----
 
 let charts = {items: [], at: 0, polls: 0};
-async function loadCharts(force) {
+export async function loadCharts(force) {
   if (!force && Date.now() - charts.at < 30 * 60 * 1000 && !charts.items.some((i) => i.pending)) return renderCharts();
   if (!charts.at) { $('chartBox').hidden = false; $('charts').replaceChildren(...railSkeleton()); }
   try {
@@ -11,7 +19,7 @@ async function loadCharts(force) {
   renderCharts();
   // the server is still looking songs up: come back for them a little later
   if (charts.items.slice(0, 12).some((i) => i.pending) && charts.polls < 12) {
-    setTimeout(() => { if (view.kind === 'home' && !document.hidden) loadCharts(true); }, 6000);
+    setTimeout(() => { if (state.view.kind === 'home' && !document.hidden) loadCharts(true); }, 6000);
   }
 }
 

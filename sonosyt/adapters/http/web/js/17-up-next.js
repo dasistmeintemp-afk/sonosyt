@@ -1,8 +1,14 @@
+import { $, state } from './00-core.js';
+import { api, speaker, thumbUrl } from './01-helpers.js';
+import { artistOf, songTitle } from './11-radio-artists.js';
+import { openQueue } from './24-queue.js';
+
 // ---- "Als Nächstes" in the full-screen player ------------------------------------------------
 
+// eslint-disable-next-line no-var -- read by paint(), which may run before this module
 var upNext = {key: null};
-async function paintUpNext() {
-  const s = status;
+export async function paintUpNext() {
+  const s = state.status;
   const expanded = $('player').classList.contains('expanded');
   const pos = s && s.queue_position, len = s && s.queue_length;
   if (!expanded || !s || !s.title || !pos || !len || pos >= len) { $('npNext').hidden = true; return; }

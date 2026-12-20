@@ -1,6 +1,10 @@
+import { $, state } from './00-core.js';
+import { darkMode } from './02-settings.js';
+
 // ---- colour from the cover of what is playing --------------------------------------------
-// (var, not let: applySettings() below runs before this part of the script is reached)
-var tintFor = undefined, tintHsl = null, darkMode = true;
+// (var, not let: applySettings() may colour the page before this module has run)
+// eslint-disable-next-line no-var -- read by paint(), which may run before this module
+export var tintFor = undefined, tintHsl = null;
 
 function rgbToHsl(r, g, b) {
   r /= 255; g /= 255; b /= 255;
@@ -37,7 +41,7 @@ function dominantColor(img) {
   return rgbToHsl(r / total, g / total, b / total);
 }
 
-function applyTint() {
+export function applyTint() {
   const style = document.documentElement.style;
   if (!tintHsl) { style.removeProperty('--tint'); style.removeProperty('--cover-accent'); return; }
   const [h, sat] = tintHsl;
@@ -50,7 +54,7 @@ function applyTint() {
 
 // A song upload's picture is the square album cover with plain bars left and right:
 // then the player shows it square, as a music app would.
-let coverIsSquare = false;
+state.coverIsSquare = false;
 function letterboxed(img) {
   const c = document.createElement('canvas');
   const w = c.width = 64, h = c.height = 36;
@@ -67,7 +71,7 @@ function letterboxed(img) {
   return left.sd < 10 && right.sd < 10 && Math.abs(left.mean - right.mean) < 12 && middle.sd > 14;
 }
 
-function tintFrom(videoId) {
+export function tintFrom(videoId) {
   if (tintFor === videoId) return;
   tintFor = videoId;
   if (!videoId) { tintHsl = null; return applyTint(); }
@@ -75,64 +79,10 @@ function tintFrom(videoId) {
   img.onload = () => {
     if (tintFor !== videoId) return;
     try { tintHsl = dominantColor(img); } catch (e) { tintHsl = null; }
-    try { coverIsSquare = letterboxed(img); } catch (e) { coverIsSquare = false; }
+    try { state.coverIsSquare = letterboxed(img); } catch (e) { state.coverIsSquare = false; }
     applyTint();
-    $('art').classList.toggle('square', coverIsSquare || !(status && status.video_id));
+    $('art').classList.toggle('square', state.coverIsSquare || !(state.status && state.status.video_id));
   };
   img.onerror = () => { if (tintFor === videoId) { tintHsl = null; applyTint(); } };
   img.src = `/thumb/${videoId}.jpg`;   // same origin, so the pixels may be read
 }
-
-function applySettings() {
-  const root = document.documentElement;
-  if (settings.theme === 'system') root.removeAttribute('data-theme');
-  else root.setAttribute('data-theme', settings.theme);
-  const dark = settings.theme === 'dark' || (settings.theme === 'system' && darkQuery.matches);
-  const accent = ACCENTS[settings.accent] || ACCENTS.orange;
-  root.style.setProperty('--accent', accent[dark ? 1 : 0]);
-  root.style.setProperty('--accent-text', dark ? '#14110b' : '#ffffff');
-  darkMode = dark;
-  applyTint();
-  bridge('setDark', dark);
-  bridge('setVolumeStep', Number(settings.volStep) || 2);
-}
-applySettings();
-darkQuery.addEventListener('change', applySettings);
-
-let toastTimer;
-function toast(text, error) {
-  const t = $('toast');
-  t.textContent = text;
-  t.className = 'show' + (error ? ' error' : '');
-  clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => { t.className = ''; }, error ? 5000 : 2500);
-}
-
-function fmt(seconds) {
-  seconds = Math.max(0, Math.floor(seconds || 0));
-  const h = Math.floor(seconds / 3600), m = Math.floor(seconds % 3600 / 60), s = seconds % 60;
-  return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(s).padStart(2, '0');
-}
-
-function fill(range) {
-  const span = range.max - range.min;
-  range.style.setProperty('--fill', (span > 0 ? (range.value - range.min) / span * 100 : 0) + '%');
-}
-
-function icon(name) {
-  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-  const use = document.createElementNS('http://www.w3.org/2000/svg', 'use');
-  use.setAttribute('href', '#i-' + name);
-  svg.append(use);
-  return svg;
-}
-
-function el(tag, cls, text) {
-  const node = document.createElement(tag);
-  if (cls) node.className = cls;
-  if (text !== undefined) node.textContent = text;
-  return node;
-}
-
-const speaker = () => $('speaker').value;
-const isUrl = (text) => /^https?:\/\//i.test(text.trim());

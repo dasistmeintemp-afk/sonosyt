@@ -1,7 +1,12 @@
+import { $, state } from './00-core.js';
+import { api, speaker, toast } from './01-helpers.js';
+import { control } from './16-playing.js';
+import { refreshStatus } from './22-player.js';
+
 // ---- playback options -----------------------------------------------------------------------
 
-function paintOptions() {
-  const s = status || {};
+export function paintOptions() {
+  const s = state.status || {};
   $('optCrossfade').setAttribute('aria-pressed', !!s.crossfade);
   $('optShuffle').setAttribute('aria-pressed', !!s.shuffle);
   $('optRepeat').setAttribute('aria-pressed', !!s.repeat);
@@ -11,17 +16,17 @@ function paintOptions() {
   $('optSleep').textContent = s.sleep > 0 ? `Sleep-Timer: ${Math.ceil(s.sleep / 60)} min` : 'Sleep-Timer';
 }
 
-$('optShuffle').onclick = () => control('shuffle', status && status.shuffle ? 0 : 1);
+$('optShuffle').onclick = () => control('shuffle', state.status && state.status.shuffle ? 0 : 1);
 $('optCrossfade').onclick = () => {
-  const on = !(status && status.crossfade);
-  if (status) status.crossfade = on;
+  const on = !(state.status && state.status.crossfade);
+  if (state.status) state.status.crossfade = on;
   paintOptions();
   control('crossfade', on ? 1 : 0);
   toast(on ? 'Überblenden an' : 'Überblenden aus');
 };
-$('optRepeat').onclick = () => control('repeat', ((status ? status.repeat : 0) + 1) % 3);
+$('optRepeat').onclick = () => control('repeat', ((state.status ? state.status.repeat : 0) + 1) % 3);
 $('optAutoplay').onclick = async () => {
-  const on = !(status && status.autoplay);
+  const on = !(state.status && state.status.autoplay);
   try {
     await api('/api/autoplay', {speaker: speaker(), on});
     toast(on ? 'Autoplay an: nach dem letzten Titel geht es mit passender Musik weiter' : 'Autoplay aus');

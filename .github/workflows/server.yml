@@ -37,10 +37,12 @@ jobs:
           node-version: "22"
       - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg
       - run: pip install -e .
-      - name: Playwright with Chromium
+      - name: Playwright, ESLint
         run: |
-          npm install --no-save --no-package-lock playwright@1.63.0
+          npm install --no-save --no-package-lock playwright@1.63.0 eslint@9 globals@15
           npx playwright install --with-deps chromium
+      - name: Lint the web UI (ESLint)
+        run: npx eslint
       - name: Browser tests
         run: node --test --test-concurrency=1 tests/e2e/ui.test.cjs
         env:

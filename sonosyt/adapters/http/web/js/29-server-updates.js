@@ -1,9 +1,11 @@
+import { api, toast } from './01-helpers.js';
+
 // ---- server updates ------------------------------------------------------------------------
 
 // After the server was updated (e.g. "Apply Update" in Unraid) the page reloads itself,
 // so the new interface appears without anyone having to do anything.
 let serverVersion = null;
-async function checkServerVersion() {
+export async function checkServerVersion() {
   try {
     const {version} = await api('/api/ping');
     if (serverVersion && version !== serverVersion && !document.querySelector('.sheet:not([hidden])')) {

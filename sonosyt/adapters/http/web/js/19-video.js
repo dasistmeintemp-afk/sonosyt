@@ -1,3 +1,9 @@
+import { $, state } from './00-core.js';
+import { el, toast } from './01-helpers.js';
+import { bridge, settings } from './02-settings.js';
+import { fullButton, isFullscreen, setFullscreen } from './20-fullscreen.js';
+import { isPlaying, livePosition } from './22-player.js';
+
 // ---- video in the full-screen player -----------------------------------------------------
 
 // The video plays muted on the phone and is kept at the position the speakers
@@ -5,7 +11,7 @@
 // own server (/video/<id>.mp4), so every video works - also the many music
 // videos that YouTube's embedded player refuses. The embedded player remains
 // as a fallback, and for livestreams.
-let nv = null, nvId = null;     // our own <video>
+export let nv = null, nvId = null;     // our own <video>
 let yt = null, ytId = null, ytReady = false, ytApi = null;   // YouTube's player (fallback)
 const nativeFailed = new Set(), ytFailed = new Set();
 
@@ -15,7 +21,7 @@ const nativeFailed = new Set(), ytFailed = new Set();
 const clock = {key: null, lo: 0, hi: 0};
 const clockKey = (s) => s && s.video_id + '|' + (s.queue_position || 0);
 
-function noteClock(s, sentAt, gotAt) {
+export function noteClock(s, sentAt, gotAt) {
   if (!s || s.state !== 'PLAYING' || s.live || !s.title) { clock.key = null; return; }
   const lo = sentAt / 1000 - s.position - 1, hi = gotAt / 1000 - s.position;
   if (clock.key !== clockKey(s) || lo > clock.hi + 0.3 || hi < clock.lo - 0.3) {   // new track or a jump
@@ -29,17 +35,17 @@ function noteClock(s, sentAt, gotAt) {
 
 function videoPosition() {
   const rough = livePosition();
-  if (!status || status.state !== 'PLAYING' || clock.key !== clockKey(status)) return rough;
+  if (!state.status || state.status.state !== 'PLAYING' || clock.key !== clockKey(state.status)) return rough;
   const fine = Date.now() / 1000 - (clock.lo + clock.hi) / 2;
   return Math.abs(fine - rough) < 1.6 ? fine : rough;   // a seek from this phone wins at once
 }
 
 function wantVideo() {
   return settings.video && $('player').classList.contains('expanded') && !document.hidden
-    && !!status && !!status.video_id && !!status.title && !ytFailed.has(status.video_id);
+    && !!state.status && !!state.status.video_id && !!state.status.title && !ytFailed.has(state.status.video_id);
 }
 
-function stopVideo() {
+export function stopVideo() {
   if (nv) { nv.pause(); nv.removeAttribute('src'); try { nv.load(); } catch (e) {} }
   nv = null; nvId = null;
   if (yt) { try { yt.destroy(); } catch (e) {} }
@@ -49,13 +55,13 @@ function stopVideo() {
   bridge('keepScreenOn', false);
 }
 
-function syncVideo() {
+export function syncVideo() {
   if (!wantVideo()) { if (isFullscreen()) setFullscreen(false); if (nv || yt || ytId) stopVideo(); return; }
-  const id = status.video_id;
+  const id = state.status.video_id;
   if (nvId === id) return alignNative(false);
   if (ytId === id) return alignVideo(false);
   stopVideo();
-  if (!status.live && !nativeFailed.has(id)) startNative(id); else startEmbed(id);
+  if (!state.status.live && !nativeFailed.has(id)) startNative(id); else startEmbed(id);
 }
 
 function showVideoBox() {
@@ -124,17 +130,17 @@ function loadYtApi() {
   return ytApi;
 }
 
-function alignVideo(force) {
+export function alignVideo(force) {
   if (!yt || !ytReady) return;
   try {
-    const state = yt.getPlayerState();
+    const playerState = yt.getPlayerState();   // 1 playing, 3 buffering
     if (!isPlaying()) {
-      if (state === 1 || state === 3) { yt.pauseVideo(); bridge('keepScreenOn', false); }
+      if (playerState === 1 || playerState === 3) { yt.pauseVideo(); bridge('keepScreenOn', false); }
       return;
     }
-    if (state !== 1) bridge('keepScreenOn', true);
-    if (state !== 1 && state !== 3) yt.playVideo();   // 1 playing, 3 buffering
-    if (!status.live) {
+    if (playerState !== 1) bridge('keepScreenOn', true);
+    if (playerState !== 1 && playerState !== 3) yt.playVideo();
+    if (!state.status.live) {
       const target = Math.max(0, videoPosition() + (Number(settings.videoOffset) || 0));
       if (force || Math.abs(yt.getCurrentTime() - target) > 1.2) yt.seekTo(target, true);
     }
@@ -167,9 +173,9 @@ async function startEmbed(id) {
 // Looks the next video up on the server already, so the picture appears at once
 // when the full-screen player opens.
 let warmedVideo = null;
-function warmVideo() {
-  const id = status && status.video_id;
-  if (!settings.video || !id || status.live || id === warmedVideo || nativeFailed.has(id) || document.hidden) return;
+export function warmVideo() {
+  const id = state.status && state.status.video_id;
+  if (!settings.video || !id || state.status.live || id === warmedVideo || nativeFailed.has(id) || document.hidden) return;
   warmedVideo = id;
   fetch(`/video/${id}.mp4`, {method: 'HEAD'}).catch(() => {});
 }
