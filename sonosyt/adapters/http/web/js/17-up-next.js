@@ -23,6 +23,7 @@ export async function paintUpNext() {
   if (!next) return;
   const t = {title: next.title, uploader: next.artist, duration: 0};
   $('npNextText').textContent = `${songTitle(t)} · ${artistOf(t)}`;
+  $('npNext').setAttribute('aria-label', `Als Nächstes ${$('npNextText').textContent} – Warteschlange öffnen`);
   $('npNextThumb').style.backgroundImage = next.video_id ? `url("${thumbUrl(next.video_id)}")` : '';
 }
 $('npNext').onclick = () => openQueue();

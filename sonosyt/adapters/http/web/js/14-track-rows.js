@@ -15,8 +15,8 @@ export function trackRow(t) {
   const li = el('li', 'track');
   li.dataset.id = t.id;
   const main = el('button', 'main');
-  main.setAttribute('aria-label', `${songTitle(t)} abspielen`);
   const thumb = el('div', 'thumb' + (t.song || isTopic(t) ? ' square' : ''));
+  thumb.setAttribute('aria-hidden', 'true');   // the title and artist name the button
   thumb.append(...thumbParts(t));
   const meta = el('div', 'meta');
   const sub = el('div', 'sub');
@@ -53,8 +53,9 @@ export function trackCard(t) {
   const li = el('li', 'track card');
   li.dataset.id = t.id;
   const main = el('button', 'main');
-  main.setAttribute('aria-label', `${songTitle(t)} abspielen`);
+  main.setAttribute('aria-label', `${songTitle(t)} – ${artistOf(t)} abspielen`);
   const thumb = el('div', 'thumb');
+  thumb.setAttribute('aria-hidden', 'true');   // the title and artist name the button
   thumb.append(...thumbParts(t, true));
   main.append(thumb);
   main.onclick = () => play([t.id], settings.tap === 'queue' ? 'queue' : 'now', li);
@@ -66,7 +67,7 @@ export function trackCard(t) {
   more.append(icon('more'));
   more.onclick = () => openMenu(t, li);
   foot.append(meta, more);
-  li.append(main, foot);
+  li.append(main, foot, cardBadges(thumb));
   return li;
 }
 
@@ -188,3 +189,12 @@ $('shuffleAll').onclick = () => {
   }
   play(ids, 'now');
 };
+
+// Length, rank and the like lie on a card's picture but are not part of its button
+// (whose name is the title): a layer of their own over the picture.
+export function cardBadges(thumb) {
+  const badges = el('div', 'badges');
+  badges.setAttribute('aria-hidden', 'true');
+  badges.append(...thumb.querySelectorAll('.dur'));
+  return badges;
+}

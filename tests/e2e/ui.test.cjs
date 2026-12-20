@@ -386,3 +386,40 @@ test('a second device takes over settings and search history', async (t) => {
   assert.ok((await other.locator('#recent').textContent()).includes('boiler room'));
   noErrors(errors);
 });
+
+// ---- accessibility: axe-core finds nothing on the main screens, in both themes ----------------
+
+for (const scheme of ['dark', 'light']) {
+  test(`accessibility (${scheme}): no axe-core findings on the main screens`, async (t) => {
+    const axe = fs.readFileSync(require.resolve('axe-core/axe.min.js'), 'utf8');
+    const { page, errors, play } = await open(t, { scheme, settings: { theme: scheme } });
+    await play(['bbbbbbbbbbb', 'ccccccccccc']);
+    await page.reload();
+    await page.waitForSelector('#speaker option', { state: 'attached' });
+    const findings = [];
+    const audit = async (screen) => {
+      await page.waitForTimeout(900);   // after fade-in animations, which would distort colours
+      await page.addScriptTag({ content: axe });
+      const found = await page.evaluate(async () => (await window.axe.run(document)).violations
+        .map((v) => `${v.id}: ${v.nodes.slice(0, 3).map((n) => n.target.join(' ')).join(', ')}`));
+      findings.push(...found.map((f) => `${screen} – ${f}`));
+    };
+    await audit('Start');
+    await searchFor(page, 'fred');
+    await audit('Suche');
+    await page.click('#tabs [data-tab=library]');
+    await audit('Bibliothek');
+    await page.click('#tabs [data-tab=rooms]');
+    await audit('Räume');
+    await page.click('#nowMeta');
+    await audit('Player');
+    await page.click('#npQueue');
+    await audit('Warteschlange');
+    await page.goBack();
+    await page.goBack();
+    await page.click('#openSettings');
+    await audit('Einstellungen');
+    assert.deepEqual(findings, []);
+    noErrors(errors);
+  });
+}

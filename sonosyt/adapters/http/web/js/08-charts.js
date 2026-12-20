@@ -2,7 +2,7 @@ import { $, state } from './00-core.js';
 import { api, buzz, el, speaker, toast } from './01-helpers.js';
 import { settings } from './02-settings.js';
 import { loadLibrary, railSkeleton } from './07-library.js';
-import { markCurrent, trackCard } from './14-track-rows.js';
+import { cardBadges, markCurrent, trackCard } from './14-track-rows.js';
 import { play } from './16-playing.js';
 import { refreshStatus } from './22-player.js';
 
@@ -32,8 +32,9 @@ function chartCard(item) {
   } else {   // not on YouTube yet: a tap searches for it
     li = el('li', 'track card waiting');
     const main = el('button', 'main');
-    main.setAttribute('aria-label', `${item.title} von ${item.artist} abspielen`);
+    main.setAttribute('aria-label', `${item.title} – ${item.artist} abspielen`);
     const thumb = el('div', 'thumb');
+    thumb.setAttribute('aria-hidden', 'true');
     if (item.art) { const img = el('img'); img.src = item.art; img.alt = ''; img.loading = 'lazy'; img.onerror = () => img.remove(); thumb.append(img); }
     thumb.append(el('div', 'veil'));
     main.append(thumb);
@@ -45,7 +46,10 @@ function chartCard(item) {
     li.append(main, foot);
   }
   li.classList.add('chart-card');
-  li.querySelector('.thumb').append(el('span', 'rank', String(item.rank)));
+  if (!li.querySelector('.badges')) li.append(cardBadges(li.querySelector('.thumb')));
+  li.querySelector('.badges').append(el('span', 'rank', String(item.rank)));
+  const main = li.querySelector('.main');
+  main.setAttribute('aria-label', `Platz ${item.rank}: ${main.getAttribute('aria-label')}`);
   return li;
 }
 

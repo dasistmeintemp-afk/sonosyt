@@ -59,8 +59,8 @@ export function quickTile(t) {
   const li = el('li', 'track');
   li.dataset.id = t.id;
   const main = el('button', 'main');
-  main.setAttribute('aria-label', `${t.title} abspielen`);
   const thumb = el('div', 'thumb');
+  thumb.setAttribute('aria-hidden', 'true');
   thumb.append(...thumbParts(t));
   const meta = el('div', 'meta');
   meta.append(el('div', 'title', songTitle(t)));
@@ -108,8 +108,9 @@ export function renderContinue() {
     done.style.width = Math.min(100, (t.position / t.duration) * 100).toFixed(1) + '%';
     bar.append(done);
     thumb.append(bar);
-    const dur = thumb.querySelector('.dur');
+    const dur = card.querySelector('.badges .dur');
     if (dur) dur.textContent = `noch ${Math.max(1, Math.round((t.duration - t.position) / 60))} Min`;
+    card.querySelector('.main').setAttribute('aria-label', `${songTitle(t)} weiterhören`);
     return card;
   }));
   markCurrent();

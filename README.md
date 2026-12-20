@@ -401,7 +401,7 @@ make simulator   # Oberfläche mit simulierten Lautsprechern: http://127.0.0.1:8
 ```
 
 Die Browser-Tests (`tests/e2e/ui.test.cjs`) und ESLint brauchen Node 22
-(`npm install --no-save playwright eslint@9 globals@15 && npx playwright install chromium`),
+(`npm install --no-save playwright eslint@9 globals@15 axe-core@4 && npx playwright install chromium`),
 die Video-Tests außerdem ffmpeg. Der Simulator (`tests/e2e/simulator.py`) startet den echten Server; ersetzt
 sind nur Lautsprecher, YouTube, Video und Charts.
 

@@ -22,8 +22,8 @@ export async function loadQueue(fresh) {
   $('queue').replaceChildren(...items.map((t, i) => {
     const li = el('li', 'track' + (i + 1 === current ? ' current' : ''));
     const main = el('button', 'main');
-    main.setAttribute('aria-label', `${t.title} abspielen`);
     const thumb = el('div', 'thumb');
+    thumb.setAttribute('aria-hidden', 'true');
     thumb.append(icon('note'));
     if (t.album_art) {
       const img = el('img'); img.src = t.album_art; img.alt = ''; img.loading = 'lazy';

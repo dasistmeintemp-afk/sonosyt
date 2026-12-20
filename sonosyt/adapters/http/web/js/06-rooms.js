@@ -12,6 +12,8 @@ export function paintGroupButtons() {
   const me = speakerList.find((s) => s.name === speaker());
   const extra = me ? Math.max(0, me.group.length - 1) : 0;
   $('npRoomsLabel').textContent = speaker() + (extra ? ` +${extra}` : '');
+  $('npRoomsBtn').setAttribute('aria-label', `${$('npRoomsLabel').textContent} – Räume wählen und gruppieren`);
+  $('npRoom').setAttribute('aria-label', `Spielt in ${speaker()} – Räume wählen`);
   $('miniGroupCount').textContent = String(extra + 1);
   $('miniGroupCount').hidden = !extra;
   $('miniGroup').setAttribute('aria-label', extra

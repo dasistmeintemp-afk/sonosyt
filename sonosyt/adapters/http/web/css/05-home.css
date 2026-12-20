@@ -31,3 +31,6 @@
 .pl-card .title { font-size: .9375rem; margin-top: 8px; -webkit-line-clamp: 1; }
 .pl-row { display: flex; align-items: center; gap: 14px; width: 100%; text-align: left; padding: 6px 0; }
 .pl-row .mosaic { width: 64px; flex: none; border-radius: 10px; }
+/* a card's length and rank: over its picture, but outside its button */
+.track.card { position: relative; }
+.card .badges { position: absolute; left: 0; top: 0; width: 100%; aspect-ratio: 1; pointer-events: none; }

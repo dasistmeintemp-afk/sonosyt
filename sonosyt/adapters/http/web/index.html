@@ -199,13 +199,13 @@
   <button data-tab="library"><svg><use href="#i-library"/></svg><span>Bibliothek</span></button>
 </nav>
 
-<div class="player idle" id="player">
+<div class="player idle" id="player" role="region" aria-label="Wiedergabe">
   <div class="inner">
     <div id="miniBar"><i id="miniFill"></i></div>
     <div id="npBg"></div>
     <div class="np-only" id="npHead">
       <button class="icon-btn" id="npClose" aria-label="Wiedergabe-Ansicht schließen"><svg><use href="#i-down"/></svg></button>
-      <button id="npRoom" aria-label="Räume wählen"><small>Spielt in</small><b id="npRoomName"></b></button>
+      <button id="npRoom" aria-label="Räume wählen"><small>Spielt in</small> <b id="npRoomName"></b></button>
       <button class="icon-btn" id="npMore" aria-label="Weitere Aktionen für diesen Titel"><svg><use href="#i-more"/></svg></button>
     </div>
     <div class="np-only" id="npVideo"></div>
@@ -243,7 +243,7 @@
     </div>
     <button class="np-only" id="npNext" hidden aria-label="Warteschlange öffnen">
       <span class="next-thumb" id="npNextThumb"></span>
-      <span class="next-text"><small>Als Nächstes</small><b id="npNextText"></b></span>
+      <span class="next-text"><small>Als Nächstes</small> <b id="npNextText"></b></span>
       <svg><use href="#i-queue"/></svg>
     </button>
     <div class="np-only" id="npBar">
