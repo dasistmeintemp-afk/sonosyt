@@ -125,6 +125,13 @@ Danach:
   Musik läuft, auch bei gesperrtem Bildschirm (bei gruppierten Räumen die der ganzen Gruppe).
 - **Benachrichtigung und Sperrbildschirm** zeigen den laufenden Titel mit Pause und
   Titel vor/zurück. Läuft 15 Minuten nichts, verschwindet die Benachrichtigung wieder.
+- **Widget für den Startbildschirm** (lange auf den Startbildschirm tippen → Widgets → sonosyt):
+  Cover, Titel und Künstler mit Zurück, Play/Pause und Weiter.
+- **Sprachsuche**: Das Mikrofon im Suchfeld nutzt die Spracherkennung des Handys.
+- **Bild-im-Bild**: Läuft ein Video im Player und du wechselst in eine andere App, spielt es in
+  einem kleinen Fenster weiter.
+- **Dateien**: Wiederherstellen der Bibliothek und das Hochladen der cookies.txt öffnen die
+  Dateiauswahl des Handys; das Backup lädt der Browser herunter.
 - **Große Wiedergabe-Ansicht:** Ein Tipp auf den laufenden Titel unten öffnet sie – mit Spulen,
   Lautstärke, Favorit, ähnlichen Titeln und Playlist. Dort läuft das Video stumm und synchron
   zum Ton der Lautsprecher mit – bei **jedem** Video, auch bei Musikvideos, die YouTube nicht
@@ -409,7 +416,7 @@ Die Android-App (`android/`) ist ebenfalls nach Aufgaben getrennt: `MainActivity
 WebView, Wiederverbinden), `SetupView` (Server-Adresse), `ServerFinder` (Server prüfen, Netz
 absuchen), `WebBridge` (was die Oberfläche von der App verlangen darf), `AppUpdater`
 (Updates in der App), `Links` (geteilte Links, Shortcuts, Adressen), `PlaybackService`
-(Benachrichtigung, Sperrbildschirm, Lautstärketasten) mit `ServerApi` (die Server-Aufrufe).
+(Benachrichtigung, Sperrbildschirm, Lautstärketasten), `NowPlayingWidget` (Widget) mit `ServerApi` (die Server-Aufrufe).
 Unit-Tests liegen unter `android/app/src/test` (`./gradlew testReleaseUnitTest`).
 
 Auf GitHub laufen bei jedem Push: Lint und Tests, die Browser-Tests, ein Test des Docker-Images
