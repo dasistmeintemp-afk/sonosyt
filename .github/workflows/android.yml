@@ -42,6 +42,10 @@ jobs:
             echo "Signing with the private key."
           fi
 
+      - name: Unit tests
+        working-directory: android
+        run: ./gradlew --no-daemon testReleaseUnitTest
+
       - name: Build APK
         working-directory: android
         run: ./gradlew --no-daemon assembleRelease

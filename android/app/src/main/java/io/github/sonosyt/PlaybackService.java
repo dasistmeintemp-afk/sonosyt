@@ -24,13 +24,10 @@ import android.os.SystemClock;
 import android.widget.Toast;
 
 import org.json.JSONObject;
-
-import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
-import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
-import java.net.URLEncoder;
+
 
 /**
  * Keeps the Sonos room controllable while the app is in the background or the
@@ -227,12 +224,7 @@ public class PlaybackService extends Service {
             return false;
         }
         speaker = room;
-        JSONObject status = null;
-        try {
-            status = request(server + "/api/status?speaker=" + URLEncoder.encode(room, "UTF-8"),
-                    null);
-        } catch (Exception ignored) {
-        }
+        JSONObject status = new ServerApi(server).status(room);
         long now = SystemClock.elapsedRealtime();
         if (status == null) {
             failures++;
@@ -395,12 +387,8 @@ public class PlaybackService extends Service {
             @Override
             public void run() {
                 try {
-                    JSONObject body = new JSONObject();
-                    body.put("speaker", room);
-                    body.put("query", link);
-                    body.put("mode", queue ? "queue" : "now");
-                    Answer answer = send(prefs.getString(PREF_SERVER, "") + "/api/play", body, 90000);
-                    if (answer.json != null && answer.status == 200) {
+                    ServerApi.Answer answer = api().play(room, link, queue);
+                    if (answer.ok()) {
                         org.json.JSONArray queued = answer.json.optJSONArray("queued");
                         int count = queued == null ? 0 : queued.length();
                         String title = count > 0 ? queued.optJSONObject(0).optString("title") : "";
@@ -423,67 +411,13 @@ public class PlaybackService extends Service {
         });
     }
 
-    /** An HTTP answer: status 0 means no connection at all. */
-    private static final class Answer {
-        int status;
-        JSONObject json;
-    }
-
-    private static Answer send(String url, JSONObject body, int readTimeout) {
-        Answer answer = new Answer();
-        HttpURLConnection conn = null;
-        try {
-            conn = (HttpURLConnection) new URL(url).openConnection();
-            conn.setConnectTimeout(5000);
-            conn.setReadTimeout(readTimeout);
-            conn.setRequestMethod("POST");
-            conn.setRequestProperty("Content-Type", "application/json");
-            conn.setDoOutput(true);
-            OutputStream out = conn.getOutputStream();
-            out.write(body.toString().getBytes("UTF-8"));
-            out.close();
-            answer.status = conn.getResponseCode();
-            InputStream in = answer.status < 400 ? conn.getInputStream() : conn.getErrorStream();
-            if (in != null) {
-                ByteArrayOutputStream buffer = new ByteArrayOutputStream();
-                byte[] chunk = new byte[4096];
-                int n;
-                while ((n = in.read(chunk)) > 0) {
-                    buffer.write(chunk, 0, n);
-                }
-                in.close();
-                answer.json = new JSONObject(buffer.toString("UTF-8"));
-            }
-        } catch (java.io.IOException e) {
-            if (answer.status == 0) {
-                answer.json = null; // could not connect
-            }
-        } catch (Exception e) {
-            answer.json = null;
-        } finally {
-            if (conn != null) {
-                conn.disconnect();
-            }
-        }
-        return answer;
-    }
-
     private void command(final String action, final Integer value) {
         wakeLock.acquire(8000); // the phone may be asleep: stay up until it is sent
         lastActive = SystemClock.elapsedRealtime();
         worker.post(new Runnable() {
             @Override
             public void run() {
-                try {
-                    JSONObject body = new JSONObject();
-                    body.put("speaker", prefs.getString(PREF_SPEAKER, ""));
-                    body.put("action", action);
-                    if (value != null) {
-                        body.put("value", value.intValue());
-                    }
-                    request(prefs.getString(PREF_SERVER, "") + "/api/control", body);
-                } catch (Exception ignored) {
-                }
+                api().control(prefs.getString(PREF_SPEAKER, ""), action, value);
                 worker.removeCallbacks(poll);
                 worker.postDelayed(poll, 500);
             }
@@ -493,14 +427,7 @@ public class PlaybackService extends Service {
     private final Runnable sendVolume = new Runnable() {
         @Override
         public void run() {
-            int volume = wantedVolume;
-            try {
-                JSONObject body = new JSONObject();
-                body.put("speaker", prefs.getString(PREF_SPEAKER, ""));
-                body.put("volume", volume);
-                request(prefs.getString(PREF_SERVER, "") + "/api/control", body);
-            } catch (Exception ignored) {
-            }
+            api().setVolume(prefs.getString(PREF_SPEAKER, ""), wantedVolume);
         }
     };
 
@@ -515,39 +442,8 @@ public class PlaybackService extends Service {
         worker.post(sendVolume);
     }
 
-    /** GET (body == null) or POST JSON; the parsed answer, or null on any failure. */
-    private static JSONObject request(String url, JSONObject body) {
-        HttpURLConnection conn = null;
-        try {
-            conn = (HttpURLConnection) new URL(url).openConnection();
-            conn.setConnectTimeout(4000);
-            conn.setReadTimeout(8000);
-            if (body != null) {
-                conn.setRequestMethod("POST");
-                conn.setRequestProperty("Content-Type", "application/json");
-                conn.setDoOutput(true);
-                OutputStream out = conn.getOutputStream();
-                out.write(body.toString().getBytes("UTF-8"));
-                out.close();
-            }
-            if (conn.getResponseCode() != 200) {
-                return null;
-            }
-            InputStream in = conn.getInputStream();
-            ByteArrayOutputStream buffer = new ByteArrayOutputStream();
-            byte[] chunk = new byte[4096];
-            int n;
-            while ((n = in.read(chunk)) > 0) {
-                buffer.write(chunk, 0, n);
-            }
-            in.close();
-            return new JSONObject(buffer.toString("UTF-8"));
-        } catch (Exception e) {
-            return null;
-        } finally {
-            if (conn != null) {
-                conn.disconnect();
-            }
-        }
+    /** The server chosen in the app (it can change while the service runs). */
+    private ServerApi api() {
+        return new ServerApi(prefs.getString(PREF_SERVER, ""));
     }
 }

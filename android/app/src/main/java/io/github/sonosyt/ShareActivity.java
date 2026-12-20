@@ -19,7 +19,7 @@ public class ShareActivity extends Activity {
         super.onCreate(savedInstanceState);
         Intent intent = getIntent();
         String text = intent == null ? null : intent.getStringExtra(Intent.EXTRA_TEXT);
-        String link = MainActivity.firstUrl(text);
+        String link = Links.firstUrl(text);
         SharedPreferences prefs = getSharedPreferences(PlaybackService.PREFS, MODE_PRIVATE);
         boolean ready = prefs.getString(PlaybackService.PREF_SERVER, null) != null
                 && prefs.getString(PlaybackService.PREF_SPEAKER, null) != null;

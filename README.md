@@ -405,6 +405,13 @@ Die Browser-Tests (`tests/e2e/ui.test.cjs`) und ESLint brauchen Node 22
 die Video-Tests außerdem ffmpeg. Der Simulator (`tests/e2e/simulator.py`) startet den echten Server; ersetzt
 sind nur Lautsprecher, YouTube, Video und Charts.
 
+Die Android-App (`android/`) ist ebenfalls nach Aufgaben getrennt: `MainActivity` (Lebenszyklus,
+WebView, Wiederverbinden), `SetupView` (Server-Adresse), `ServerFinder` (Server prüfen, Netz
+absuchen), `WebBridge` (was die Oberfläche von der App verlangen darf), `AppUpdater`
+(Updates in der App), `Links` (geteilte Links, Shortcuts, Adressen), `PlaybackService`
+(Benachrichtigung, Sperrbildschirm, Lautstärketasten) mit `ServerApi` (die Server-Aufrufe).
+Unit-Tests liegen unter `android/app/src/test` (`./gradlew testReleaseUnitTest`).
+
 Auf GitHub laufen bei jedem Push: Lint und Tests, die Browser-Tests, ein Test des Docker-Images
 (startet es, prüft Antwort und Bot-Schutz) und danach die Veröffentlichung des Images; die
 Android-App wird bei Änderungen unter `android/` gebaut und als Release veröffentlicht.

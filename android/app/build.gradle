@@ -42,3 +42,8 @@ android {
         checkReleaseBuilds false
     }
 }
+
+dependencies {
+    // unit tests of the app's plain-Java logic (app/src/test)
+    testImplementation 'junit:junit:4.13.2'
+}
