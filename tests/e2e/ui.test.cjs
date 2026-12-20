@@ -1,0 +1,198 @@
+// Browser tests of the web UI against the simulator (tests/e2e/simulator.py).
+//
+//   node --test tests/e2e/          (needs: python with sonosyt's dependencies,
+//                                    Playwright with Chromium, ffmpeg for the video tests)
+//
+// Each test opens a fresh page on a fresh simulator, so tests never see each
+// other's queue or library.
+
+const { test, before, after } = require('node:test');
+const assert = require('node:assert/strict');
+const { spawn, execFileSync } = require('node:child_process');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const net = require('node:net');
+const { chromium } = require('playwright');
+
+const ROOT = path.resolve(__dirname, '..', '..');
+const PYTHON = process.env.PYTHON || (fs.existsSync(path.join(ROOT, '.venv/bin/python')) ? path.join(ROOT, '.venv/bin/python') : 'python3');
+let browser;
+
+// A short test video for the video tests (without ffmpeg they are skipped). Made at
+// load time, because whether a test is skipped is decided when the file is read.
+const video = (() => {
+  try {
+    const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'sonosyt-video-')), 'test.webm');
+    execFileSync('ffmpeg', ['-loglevel', 'error', '-y', '-f', 'lavfi', '-i', 'testsrc2=s=320x180:r=10:d=30',
+      '-c:v', 'libvpx-vp9', '-deadline', 'realtime', '-cpu-used', '8', '-b:v', '150k', file]);
+    return file;
+  } catch (e) { return null; }
+})();
+
+function freePort() {
+  return new Promise((resolve) => {
+    const srv = net.createServer().listen(0, '127.0.0.1', () => { const { port } = srv.address(); srv.close(() => resolve(port)); });
+  });
+}
+
+async function startSimulator() {
+  const port = await freePort();
+  const cache = fs.mkdtempSync(path.join(os.tmpdir(), 'sonosyt-e2e-'));
+  const args = [path.join(__dirname, 'simulator.py'), String(port), cache, ...(video ? [video] : [])];
+  const proc = spawn(PYTHON, args, { stdio: ['ignore', 'pipe', 'pipe'] });
+  let output = '';
+  proc.stderr.on('data', (d) => { output += d; });
+  await new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error('simulator did not start:\n' + output)), 20000);
+    proc.stdout.on('data', (d) => { if (String(d).includes('simulator on')) { clearTimeout(timer); resolve(); } });
+    proc.on('exit', (code) => reject(new Error(`simulator exited (${code}):\n${output}`)));
+  });
+  return { base: `http://127.0.0.1:${port}`, stop: () => proc.kill() };
+}
+
+// A page on its own simulator; collects script errors, which every test checks at the end.
+async function open(t, { width = 412, height = 870, scheme = 'dark', app = false, settings } = {}) {
+  const sim = await startSimulator();
+  const context = await browser.newContext({ viewport: { width, height }, hasTouch: true, colorScheme: scheme });
+  const page = await context.newPage();
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(String(e)));
+  page.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resource|vibrate/.test(m.text())) errors.push(m.text()); });
+  await page.route(/^https:\/\//, (r) => r.abort());   // no internet in tests
+  if (settings) await page.addInitScript((s) => localStorage.setItem('settings', JSON.stringify(s)), settings);
+  if (app) {
+    await page.addInitScript(() => {
+      window.__app = [];
+      window.SonosytApp = new Proxy({}, { get: (_, name) => (...args) => window.__app.push([name, ...args]) });
+    });
+  }
+  await page.goto(sim.base + '/');
+  await page.waitForSelector('#speaker option', { state: 'attached' });
+  t.after(async () => { await context.close(); sim.stop(); });
+  const log = async () => (await (await page.request.get(sim.base + '/_log')).json());
+  const play = (ids) => page.request.post(sim.base + '/api/play', { data: { speaker: 'Wohnzimmer', ids } });
+  return { page, errors, log, play, base: sim.base };
+}
+
+const noErrors = (errors) => assert.deepEqual(errors, [], 'no script errors');
+
+before(async () => { browser = await chromium.launch(); });
+after(() => browser && browser.close());
+
+test('start screen loads with charts and no errors', async (t) => {
+  const { page, errors } = await open(t);
+  await page.waitForSelector('#chartBox:not([hidden]) #charts .card');
+  assert.equal(await page.textContent('#chartTitle'), 'Top-Songs Deutschland');
+  assert.ok(await page.isHidden('#welcome'));
+  noErrors(errors);
+});
+
+test('music search shows top hit, songs and videos; the filter shows all videos', async (t) => {
+  const { page, errors } = await open(t);
+  await page.click('#tabs [data-tab=search]');
+  await page.fill('#q', 'fred again live');   // "live": the long set belongs in the results too
+  await page.press('#q', 'Enter');
+  await page.waitForSelector('#results .track');
+  assert.deepEqual(await page.locator('#results .section-head').allTextContents(), ['Songs', 'Videos und Sets']);
+  assert.equal(await page.textContent('.top-hit b'), 'Fred again..');
+  assert.ok((await page.locator('#results .title').allTextContents()).includes('Rooftop Live'), 'titles are cleaned up');
+  await page.click('#musicOnly');
+  await page.waitForFunction(() => !document.querySelector('#results .section-head'));
+  noErrors(errors);
+});
+
+test('playing a result fills the mini player, with ring and time left', async (t) => {
+  const { page, errors, log } = await open(t);
+  await page.click('#tabs [data-tab=search]');
+  await page.fill('#q', 'fred');
+  await page.press('#q', 'Enter');
+  await page.click(':nth-match(#results .track .main, 1)');
+  await page.waitForFunction(() => document.getElementById('nowTitle').textContent === 'Delilah');
+  assert.match(await page.textContent('#nowSub'), /noch \d+:\d+ · Fred again\.\./);
+  assert.ok(await page.isVisible('#toggle .ring'));
+  assert.deepEqual((await log()).find((e) => e[0] === 'enqueue'), ['enqueue', 'now', ['bbbbbbbbbbb']]);
+  noErrors(errors);
+});
+
+test('long set: chapters in the player, next jumps to the next chapter', async (t) => {
+  const { page, errors, log, play } = await open(t);
+  await play(['aaaaaaaaaaa']);
+  await page.click('#nowMeta');
+  await page.waitForSelector('#npChapter:not([hidden])');
+  assert.match(await page.textContent('#npChapterText'), /^Kapitel 1\/8 · Intro$/);
+  await page.waitForFunction(() => document.querySelectorAll('#seekMarks i').length === 7);
+  await page.click('[data-action=next]');
+  await page.waitForFunction(() => /Marea/.test(document.getElementById('toast').textContent));
+  assert.deepEqual((await log()).at(-1), ['control', 'seek', 600]);
+  noErrors(errors);
+});
+
+test('rooms are grouped from the player after "Übernehmen"', async (t) => {
+  const { page, errors, log, play } = await open(t);
+  await play(['bbbbbbbbbbb']);
+  await page.click('#nowMeta');
+  await page.click('#npRoomsBtn');
+  await page.waitForSelector('#roomSheet .room-row');
+  assert.ok(await page.isDisabled('#applyRooms'));
+  await page.click('#roomSheet .room-row:has-text("Küche") .head');
+  await page.click('#applyRooms');
+  await page.waitForFunction(() => /Spielt gemeinsam/.test(document.getElementById('toast').textContent));
+  assert.ok((await log()).some((e) => e[0] === 'group' && e[1] === 'Küche' && e[2] === true));
+  noErrors(errors);
+});
+
+test('lyrics take the place of the cover and give it back', async (t) => {
+  const { page, errors, play } = await open(t);
+  await play(['bbbbbbbbbbb']);
+  await page.click('#nowMeta');
+  await page.click('#npLyrics');
+  await page.waitForSelector('#npLyricsView .lyric');
+  assert.ok(await page.evaluate(() => document.getElementById('player').classList.contains('lyrics-mode')));
+  await page.click('#npLyricsClose');
+  assert.equal(await page.evaluate(() => document.getElementById('lyricsBody').parentElement.id), 'lyricsSheet');
+  noErrors(errors);
+});
+
+test('video goes full screen through the app, and back leaves it', { skip: !video && 'needs ffmpeg' }, async (t) => {
+  const { page, errors, play } = await open(t, { app: true });
+  await play(['ccccccccccc']);
+  await page.click('#nowMeta');
+  await page.waitForSelector('#npFull', { state: 'visible', timeout: 15000 });
+  await page.click('#npFull');
+  assert.ok(await page.evaluate(() => document.getElementById('player').classList.contains('fullscreen')));
+  assert.deepEqual(await page.evaluate(() => window.__app.filter((c) => c[0] === 'setFullscreen')), [['setFullscreen', true]]);
+  await page.goBack();
+  await page.waitForFunction(() => !document.getElementById('player').classList.contains('fullscreen'));
+  assert.ok(await page.evaluate(() => document.getElementById('player').classList.contains('expanded')), 'still in the player');
+  noErrors(errors);
+});
+
+test('settings: update check reports app and server', async (t) => {
+  const { page, errors } = await open(t);
+  await page.click('#openSettings');
+  await page.click('#checkUpdates');
+  await page.waitForFunction(() => document.querySelectorAll('#updRows .upd-row').length > 0);
+  assert.match(await page.textContent('#updRows'), /Server.*0\.2\.99 verfügbar/);
+  noErrors(errors);
+});
+
+test('small phone: the full-screen player fits without scrolling', async (t) => {
+  const { page, errors, play } = await open(t, { width: 360, height: 600 });
+  await play(['aaaaaaaaaaa']);
+  await page.click('#nowMeta');
+  await page.waitForTimeout(800);
+  const fits = await page.evaluate(() => { const p = document.getElementById('player'); return p.scrollHeight <= p.clientHeight + 1; });
+  assert.ok(fits);
+  noErrors(errors);
+});
+
+test('wide screen: the player stays open as a column', async (t) => {
+  const { page, errors, play } = await open(t, { width: 1280, height: 800, scheme: 'light' });
+  await play(['bbbbbbbbbbb']);
+  await page.waitForTimeout(800);
+  const box = await page.locator('#player').boundingBox();
+  assert.equal(Math.round(box.width), 400);
+  assert.ok(await page.evaluate(() => document.body.classList.contains('docked')));
+  noErrors(errors);
+});
