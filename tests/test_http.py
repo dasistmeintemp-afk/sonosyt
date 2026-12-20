@@ -417,7 +417,8 @@ def test_info_and_clearing_cache_and_history(srv):
 
     status, _, body = call(base + "/api/cache/clear", {})
     assert status == 200 and json.loads(body)["removed"] == 1
-    assert json.loads(body)["cache"] == {"files": 0, "bytes": 0, "max_bytes": app.converter.max_cache_bytes}
+    assert json.loads(body)["cache"] == {"files": 0, "bytes": 0, "max_bytes": app.converter.max_cache_bytes,
+                                         "pinned": 0}
     assert not app.converter.cached(VID)
     assert json.loads(call(base + "/api/history/clear", {})[2])["history"] == []
     call(base + f"/stream/{VID}.mp3")  # a cleared track simply converts again on demand
@@ -797,3 +798,69 @@ def test_web_ui_assets(srv):
     assert status == 200 and b"/* 00-design-tokens.css */" in css
     for bad in ("/js/../server.py", "/js/missing.js", "/js/%2e%2e/x.js", "/js/Main.JS"):
         assert call(base + bad)[0] == 404, bad
+
+
+def test_self_test_reports_each_step(srv):
+    base, env, sonos = srv
+    from sonosyt.application.system import TEST_VIDEO
+
+    env.catalog.lookup = lambda q, limit=10: [Track(TEST_VIDEO, "Me at the zoo", "jawed", 19)]
+    env.app.streaming.video_feed = type("Feed", (), {"warm": lambda self, vid: None})()
+    status, _, body = call(base + "/api/selftest", {"speaker": "Küche"})
+    report = json.loads(body)
+    assert status == 200 and report["ok"] is True
+    names = [s["name"] for s in report["steps"]]
+    assert names == ["YouTube-Suche", "Video-Infos", "Bot-Schutz", "Ton umwandeln", "Videobild", "Lautsprecher Küche"]
+    by_name = {s["name"]: s for s in report["steps"]}
+    assert by_name["Video-Infos"]["detail"] == "„Me at the zoo“" and by_name["Ton umwandeln"]["ok"]
+
+    def no_youtube(q, limit=10):
+        raise MediaError("YouTube nicht erreichbar")
+
+    env.catalog.lookup = no_youtube
+    env.app.tracks._known.clear()
+    report = json.loads(call(base + "/api/selftest", {})[2])
+    assert report["ok"] is False
+    assert report["steps"][0] == {**report["steps"][0], "ok": False, "detail": "YouTube nicht erreichbar"}
+    assert not any(s["name"].startswith("Lautsprecher") for s in report["steps"])   # no room given
+
+
+def test_library_backup_and_restore(srv):
+    base, env, _ = srv
+    call(base + "/api/search?q=beatles")
+    call(base + "/api/favorite", {"id": VID})
+    call(base + "/api/playlist", {"name": "Abend", "id": "bbbbbbbbbbb"})
+    call(base + "/api/follow", {"name": "Chan"})
+    status, headers, body = call(base + "/api/backup")
+    backup = json.loads(body)
+    disposition = headers["Content-Disposition"]
+    assert status == 200 and "attachment" in disposition and ".json" in disposition
+    assert backup["app"] == "sonosyt" and backup["favorites"][0]["id"] == VID and backup["artists"] == ["Chan"]
+
+    call(base + "/api/favorite", {"id": VID, "favorite": False})
+    call(base + "/api/playlist", {"name": "Abend", "op": "delete"})
+    status, _, body = call(base + "/api/restore", {"library": backup})
+    result = json.loads(body)
+    assert status == 200 and (result["favorites"], result["playlists"], result["artists"]) == (1, 1, 1)
+    library = json.loads(call(base + "/api/library")[2])
+    assert library["favorites"][0]["id"] == VID and library["playlists"][0]["name"] == "Abend"
+
+    status, _, body = call(base + "/api/restore", {"library": {"favorites": []}})
+    assert status == 400 and "keine sonosyt-Bibliothek" in json.loads(body)["error"]
+    damaged = {**backup, "favorites": [{"id": "../../etc"}, backup["favorites"][0]]}
+    assert json.loads(call(base + "/api/restore", {"library": damaged})[2])["favorites"] == 1   # bad entry skipped
+
+
+def test_settings_and_search_history_shared_by_devices(srv):
+    base, _, _ = srv
+    assert json.loads(call(base + "/api/prefs")[2]) == {"settings": {}, "recent": [], "updated": 0}
+    phone = {"settings": {"theme": "light", "accent": "blue", "nested": {"no": 1}},
+             "recent": ["fred", " ", "boiler room"], "updated": 2000}
+    saved = json.loads(call(base + "/api/prefs", phone)[2])
+    assert saved == {"settings": {"theme": "light", "accent": "blue"}, "recent": ["fred", "boiler room"],
+                     "updated": 2000}
+    older = {"settings": {"theme": "dark"}, "recent": [], "updated": 1000}
+    assert json.loads(call(base + "/api/prefs", older)[2])["settings"]["theme"] == "light"   # newest wins
+    assert json.loads(call(base + "/api/backup")[2])["prefs"]["recent"] == ["fred", "boiler room"]
+    status, _, body = call(base + "/api/prefs", {"settings": {"x": "y" * 20000}, "updated": 3000})
+    assert status == 400

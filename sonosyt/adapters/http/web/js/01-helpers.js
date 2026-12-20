@@ -12,11 +12,26 @@ export async function api(path, body) {
   return data;
 }
 
+// Settings and search history are the same on every device: kept here and, a moment
+// after each change, on the server too (see 35-sync.js for the way back).
+const SYNCED = ['settings', 'recent'];
+let pushTimer = null;
+
 export function store(key, value) {
   try {
     if (value === undefined) return JSON.parse(localStorage.getItem(key));
     localStorage.setItem(key, JSON.stringify(value));
   } catch (e) { return null; }
+  if (SYNCED.includes(key)) {
+    try { localStorage.setItem('prefsUpdated', String(Date.now())); } catch (e) { /* private mode */ }
+    clearTimeout(pushTimer);
+    pushTimer = setTimeout(pushPrefs, 800);
+  }
+}
+
+export function pushPrefs() {
+  api('/api/prefs', {settings: store('settings') || {}, recent: store('recent') || [],
+                     updated: Number(store('prefsUpdated')) || Date.now()}).catch(() => {});
 }
 
 export function toast(text, error) {

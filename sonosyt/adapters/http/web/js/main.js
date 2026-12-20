@@ -35,3 +35,4 @@ import './31-app-update.js';
 import './32-rooms-tab.js';
 import './33-presets.js';
 import './34-start.js';
+import './35-sync.js';

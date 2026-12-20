@@ -23,6 +23,7 @@ from .application.lyrics import LyricsService
 from .application.playback import PlaybackService
 from .application.presets import PresetService
 from .application.rooms import RoomService
+from .application.sleep_fade import SleepFader
 from .application.sources import SourcePlayer
 from .application.system import StreamingService, SystemService
 from .application.tracks import TrackCatalog
@@ -81,14 +82,15 @@ def build(
         tracks=tracks,
         playback=playback,
         rooms=rooms,
-        library=LibraryService(library, tracks, rooms),
+        library=LibraryService(library, tracks, rooms, converter),
         alarms=alarms,
         presets=PresetService(library, speakers, rooms, sources),
         lyrics=LyricsService(lyrics_source),
         autoplay=autoplay,
-        monitor=Monitor(speakers, converter, library, playback, autoplay, alarms, chapters=chapters),
+        monitor=Monitor(speakers, converter, library, playback, autoplay, alarms, chapters=chapters,
+                        sleep_fader=SleepFader(speakers)),
         streaming=streaming,
-        system=SystemService(__version__, speakers, converter, network, tools, playback, streaming),
+        system=SystemService(__version__, speakers, converter, network, tools, playback, streaming, tracks),
         charts=ChartService(chart_source, tracks, charts_country),
         artists=ArtistService(tracks, library),
         account=AccountService(youtube_account),

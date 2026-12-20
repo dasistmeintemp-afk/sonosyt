@@ -2,8 +2,9 @@
 
 from __future__ import annotations
 
+from ..domain.prefs import normalize_prefs
 from ..domain.track import watch_id
-from .ports import LibraryRepository
+from .ports import AudioConverter, LibraryRepository
 from .rooms import RoomService
 from .tracks import TrackCatalog
 
@@ -11,10 +12,18 @@ PLAYLIST_OPS = ("add", "remove", "delete", "set")
 
 
 class LibraryService:
-    def __init__(self, repository: LibraryRepository, tracks: TrackCatalog, rooms: RoomService):
+    def __init__(self, repository: LibraryRepository, tracks: TrackCatalog, rooms: RoomService,
+                 converter: AudioConverter | None = None):
         self.repository = repository
         self.tracks = tracks
         self.rooms = rooms
+        self.converter = converter
+        self.keep_favorites()
+
+    def keep_favorites(self) -> None:
+        """Favourites stay on the server for good (see AudioConverter.pin)."""
+        if self.converter is not None:
+            self.converter.pin([t["id"] for t in self.repository.snapshot()["favorites"]])
 
     def snapshot(self) -> dict:
         return {**self.repository.snapshot(), "continue": self.continue_listening()}
@@ -32,7 +41,31 @@ class LibraryService:
 
     def set_favorite(self, video_id: str, on: bool = True) -> dict:
         self.repository.set_favorite(self.tracks.track(watch_id(str(video_id))), bool(on))
+        self.keep_favorites()
         return self.snapshot()
+
+    def prefs(self) -> dict:
+        return self.repository.prefs()
+
+    def set_prefs(self, prefs: dict) -> dict:
+        """The newest wins: an older device does not overwrite what a newer one saved."""
+        current = self.repository.prefs()
+        incoming = normalize_prefs(prefs)
+        if incoming["updated"] >= current["updated"]:
+            self.repository.set_prefs(incoming)
+        return self.repository.prefs()
+
+    def backup(self) -> dict:
+        return self.repository.export_all()
+
+    def restore(self, data: dict) -> dict:
+        """Replaces the library with a backup; its videos are known again at once."""
+        self.repository.restore(data)
+        self.tracks.remember(self.repository.tracks())
+        self.keep_favorites()
+        snap = self.snapshot()
+        return {"favorites": len(snap["favorites"]), "playlists": len(snap["playlists"]),
+                "artists": len(snap.get("artists", [])), "library": snap}
 
     def clear_history(self) -> dict:
         self.repository.clear_history()

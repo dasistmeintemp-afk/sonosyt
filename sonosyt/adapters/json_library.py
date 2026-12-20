@@ -12,6 +12,8 @@ from pathlib import Path
 
 from ..domain.alarm import normalize_alarm
 from ..domain.preset import normalize_preset
+from ..domain.prefs import normalize_prefs
+from ..domain.errors import UserError
 from ..domain.track import Track
 
 HISTORY_LIMIT = 50
@@ -40,6 +42,7 @@ class Library:
         self._alarms: list[dict] = []
         self._presets: list[dict] = []
         self._artists: list[str] = []
+        self._prefs: dict = {"settings": {}, "recent": [], "updated": 0}
         self._load()
 
     def _load(self) -> None:
@@ -47,12 +50,19 @@ class Library:
             data = json.loads(self.path.read_text("utf-8"))
         except (OSError, ValueError):
             return
-        if not isinstance(data, dict):
-            return
+        if isinstance(data, dict):
+            self._apply(data)
+
+    def _apply(self, data: dict) -> None:
+        """Take over a library as stored (or exported); damaged entries are skipped."""
         self._favorites = _valid(data.get("favorites"), Track.from_dict)
         self._history = _valid(data.get("history"), Track.from_dict)[:HISTORY_LIMIT]
         self._autoplay = {str(name) for name in data.get("autoplay") or []}
         self._artists = [str(a)[:80] for a in data.get("artists") or [] if str(a).strip()][:50]
+        try:
+            self._prefs = normalize_prefs(data.get("prefs") or {})
+        except UserError:
+            self._prefs = {"settings": {}, "recent": [], "updated": 0}
         positions = data.get("positions") if isinstance(data.get("positions"), dict) else {}
         self._positions = dict(_valid(positions.items(), lambda item: (str(item[0]), int(item[1]))))
         self._alarms = _valid(data.get("alarms"), normalize_alarm)
@@ -61,8 +71,8 @@ class Library:
                            for entry in data.get("playlists") or []
                            if isinstance(entry, dict) and entry.get("name")}
 
-    def _save(self) -> None:
-        data = {
+    def _data(self) -> dict:
+        return {
             "favorites": [t.to_dict() for t in self._favorites],
             "history": [t.to_dict() for t in self._history],
             "autoplay": sorted(self._autoplay),
@@ -71,13 +81,41 @@ class Library:
             "alarms": self._alarms,
             "presets": self._presets,
             "artists": self._artists,
+            "prefs": self._prefs,
         }
+
+    def _save(self) -> None:
+        data = self._data()
         tmp = self.path.with_suffix(".tmp")
         try:
             tmp.write_text(json.dumps(data, ensure_ascii=False, indent=1), "utf-8")
             os.replace(tmp, self.path)
         except OSError:
             pass  # a read-only data directory must not break playback
+
+    # -- settings shared by all devices ----------------------------------------------
+
+    def prefs(self) -> dict:
+        with self._lock:
+            return json.loads(json.dumps(self._prefs))
+
+    def set_prefs(self, prefs: dict) -> None:
+        with self._lock:
+            self._prefs = normalize_prefs(prefs)
+            self._save()
+
+    # -- backup ------------------------------------------------------------------
+
+    def export_all(self) -> dict:
+        with self._lock:
+            return {"app": "sonosyt", "kind": "library", "version": 1, **json.loads(json.dumps(self._data()))}
+
+    def restore(self, data: dict) -> None:
+        if not isinstance(data, dict) or data.get("app") != "sonosyt" or data.get("kind") != "library":
+            raise UserError("Das ist keine sonosyt-Bibliothek (Datei aus „Bibliothek sichern“ wählen).")
+        with self._lock:
+            self._apply(data)
+            self._save()
 
     # -- favourites / history ----------------------------------------------
 

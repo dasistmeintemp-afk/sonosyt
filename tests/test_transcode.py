@@ -110,3 +110,20 @@ def test_loudness_is_evened_out(tmp_path):
         assert job.done.wait(30) and job.ok, job.error
         levels[normalize] = mean_volume(job.final)
     assert levels[True] > levels[False] + 10
+
+
+def test_favourites_are_kept_and_converted_ahead(tmp_path):
+    tc = Transcoder(tmp_path, source_cmd=tone_cmd(), max_cache_bytes=1)   # tiny: everything else is evicted
+    tc.pin(["aaaaaaaaaaa", "bad id"])
+    for _ in range(100):
+        if tc.cached("aaaaaaaaaaa"):
+            break
+        time.sleep(0.1)
+    assert tc.cached("aaaaaaaaaaa"), "converted in the background"
+    other = tc.ensure("bbbbbbbbbbb")
+    assert other.done.wait(30) and other.ok
+    assert tc.cached("aaaaaaaaaaa"), "not evicted although the cache is over its limit"
+    assert tc.cache_info()["pinned"] == 1
+    assert tc.clear_cache() == 1 and tc.cached("aaaaaaaaaaa")   # clearing keeps favourites
+    tc.pin([])
+    assert tc.clear_cache() == 1 and not tc.cached("aaaaaaaaaaa")

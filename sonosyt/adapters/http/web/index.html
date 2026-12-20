@@ -276,6 +276,7 @@
     <button class="pill" data-min="45">45 min</button>
     <button class="pill" data-min="60">60 min</button>
     <button class="pill" data-min="90">90 min</button>
+    <small class="opts-hint">In der letzten Minute wird es langsam leiser.</small>
   </div>
   <div class="body">
     <ul id="queue"></ul>
@@ -354,6 +355,11 @@
     <div class="label">Daten</div>
     <button class="menu-item" id="setClearSearch"><svg><use href="#i-history"/></svg><span>Suchverlauf löschen</span></button>
     <button class="menu-item" id="setClearHistory"><svg><use href="#i-close"/></svg><span>„Zuletzt gespielt“ leeren</span></button>
+    <a class="menu-item" id="backupLibrary" href="api/backup" download><svg><use href="#i-download"/></svg>
+      <span>Bibliothek sichern<small>Favoriten, Playlists, Künstler, Wecker und Voreinstellungen als Datei</small></span></a>
+    <button class="menu-item" id="restoreLibrary"><svg><use href="#i-history"/></svg>
+      <span>Bibliothek wiederherstellen<small>Aus einer gesicherten Datei – ersetzt die jetzige Bibliothek</small></span></button>
+    <input type="file" id="restoreFile" accept=".json,application/json" hidden>
     <button class="menu-item" id="setClearCache"><svg><use href="#i-note"/></svg>
       <span>Zwischenspeicher leeren<small id="cacheInfo">&nbsp;</small></span></button>
 
@@ -365,6 +371,9 @@
     <button class="menu-item" id="runDiagnose"><svg><use href="#i-radio"/></svg>
       <span>Verbindung prüfen<small>Testet YouTube, Lautsprecher und den Rückweg zum Server</small></span></button>
     <div id="diagnosis"></div>
+    <button class="menu-item" id="runSelfTest"><svg><use href="#i-check"/></svg>
+      <span>Selbsttest mit YouTube<small>Sucht, lädt und wandelt ein kurzes Video um – spielt nichts ab</small></span></button>
+    <div id="selfTest"></div>
 
     <div class="label">Server und App</div>
     <button class="menu-item" id="checkUpdates"><svg><use href="#i-download"/></svg>

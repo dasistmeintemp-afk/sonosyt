@@ -202,6 +202,9 @@ class Converter:
     def prefetch(self, ids):
         pass
 
+    def pin(self, ids):
+        self.pinned = list(ids)
+
     def cached(self, video_id):
         return None
 
@@ -209,7 +212,7 @@ class Converter:
         return iter(())
 
     def cache_info(self):
-        return {"files": 0, "bytes": 0, "max_bytes": self.max_cache_bytes}
+        return {"files": 0, "bytes": 0, "max_bytes": self.max_cache_bytes, "pinned": len(getattr(self, "pinned", []))}
 
     def clear_cache(self):
         return 0

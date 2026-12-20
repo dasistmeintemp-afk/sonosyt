@@ -60,9 +60,14 @@ class StreamingService:
         return self.thumbnails.get(watch_id(video_id))
 
 
+# The first YouTube video ("Me at the zoo", 19 s): short, and it stays online.
+TEST_VIDEO = "jNQXAC9IVRw"
+
+
 class SystemService:
     def __init__(self, version: str, speakers: SpeakerSystem, converter: AudioConverter, network: Network,
-                 tools: Tools, playback: PlaybackService, streaming: StreamingService):
+                 tools: Tools, playback: PlaybackService, streaming: StreamingService, tracks=None,
+                 clock=time.monotonic):
         self.version = version
         self.speakers = speakers
         self.converter = converter
@@ -70,6 +75,8 @@ class SystemService:
         self.tools = tools
         self.playback = playback
         self.streaming = streaming
+        self.tracks = tracks
+        self.clock = clock
         self._ytdlp: tuple[float, str] | None = None
 
     def info(self) -> dict:
@@ -87,6 +94,61 @@ class SystemService:
     def clear_cache(self) -> dict:
         removed = self.converter.clear_cache()
         return {"removed": removed, **self.info()}
+
+    def self_test(self, speaker: str | None = None) -> dict:
+        """The whole way with real YouTube, step by step: search, video details, bot
+        protection, converting the sound, the picture - and the room, if one is given.
+        Nothing is played."""
+        steps = []
+
+        def step(name: str, check, required: bool = True) -> None:
+            started = self.clock()
+            try:
+                ok, detail = check()
+            except Exception as exc:  # noqa: BLE001 - the report says what failed and why
+                ok, detail = False, str(exc) or exc.__class__.__name__
+            steps.append({"name": name, "ok": bool(ok), "detail": detail, "required": required,
+                          "seconds": round(self.clock() - started, 1)})
+
+        def search():
+            found = self.tracks.search("me at the zoo", limit=3)
+            return bool(found), f"{len(found)} Treffer"
+
+        def details():
+            track = self.tracks.track(TEST_VIDEO)
+            return True, f"„{track.title}“"
+
+        def bot_protection():
+            running = self.tools.bot_protection()
+            return bool(running), (f"PO-Token-Dienst {running.get('version', '')} läuft" if running
+                                   else "läuft nicht – YouTube fragt dann eher nach einer Anmeldung")
+
+        def convert():
+            cached = self.converter.cached(TEST_VIDEO) is not None
+            job = self.converter.ensure(TEST_VIDEO)
+            if not job.done.wait(120):
+                return False, "Zeitüberschreitung nach 2 Minuten"
+            if not job.ok:
+                return False, job.error or "Umwandlung fehlgeschlagen"
+            size = job.final.stat().st_size // 1024 if job.final and job.final.exists() else 0
+            return True, f"{size} KB" + (" (lag schon im Zwischenspeicher)" if cached else "")
+
+        def picture():
+            self.streaming.warm_video(TEST_VIDEO)
+            return True, "Videostream gefunden"
+
+        step("YouTube-Suche", search)
+        step("Video-Infos", details)
+        step("Bot-Schutz", bot_protection, required=False)
+        step("Ton umwandeln", convert)
+        step("Videobild", picture, required=False)
+        def room():
+            reachable = self.speakers.reachable(speaker)
+            return reachable, "antwortet" if reachable else "antwortet nicht (Port 1400)"
+
+        if speaker:
+            step(f"Lautsprecher {speaker}", room)
+        return {"ok": all(s["ok"] for s in steps if s["required"]), "steps": steps}
 
     def diagnose(self, speaker: str) -> dict:
         """Who can reach whom: server -> YouTube, server -> speaker, speaker -> server."""

@@ -10,6 +10,7 @@ import ipaddress
 import json
 import logging
 import re
+from datetime import date
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -26,7 +27,8 @@ THUMB_RE = re.compile(r"^/thumb/([A-Za-z0-9_-]{11})\.jpg$")
 STREAM_RE = re.compile(r"^/(stream|live)/([A-Za-z0-9_-]{11})\.mp3$")
 VIDEO_RE = re.compile(r"^/video/([A-Za-z0-9_-]{11})\.mp4$")
 MAX_BODY = 64 * 1024
-BIG_BODIES = {"/api/youtube/connect": 1024 * 1024}   # a cookies.txt export
+BIG_BODIES = {"/api/youtube/connect": 1024 * 1024,   # a cookies.txt export
+              "/api/restore": 8 * 1024 * 1024}         # a library backup
 
 # Host names a browser may use for this server. Anything else is refused, so a
 # website that points its own domain at the server's address ("DNS rebinding")
@@ -75,6 +77,7 @@ def get_routes(app: Application) -> dict:
         "/api/presets": lambda q: app.presets.list(),
         "/api/system": lambda q: app.rooms.overview(),
         "/api/charts": lambda q: app.charts.get(),
+        "/api/prefs": lambda q: app.library.prefs(),
         "/api/chapters": lambda q: {"chapters": app.chapters.get(_q(q, "id"),
                                                                  int(_q(q, "duration", "0") or 0) or None)},
         "/api/youtube": lambda q: app.account.status(),
@@ -135,6 +138,9 @@ def post_routes(app: Application) -> dict:
         "/api/autoplay": lambda b: app.library.set_autoplay(str(b["speaker"]), bool(b.get("on"))),
         "/api/alarms": alarms,
         "/api/cache/clear": lambda b: app.system.clear_cache(),
+        "/api/selftest": lambda b: app.system.self_test(b.get("speaker") or None),
+        "/api/restore": lambda b: app.library.restore(b.get("library")),
+        "/api/prefs": lambda b: app.library.set_prefs(b),
     }
 
 
@@ -223,6 +229,16 @@ class Handler(BaseHTTPRequestHandler):
             return self._live(m.group(2)) if m.group(1) == "live" else self._stream(m.group(2))
         if url.path in ("/", "/index.html"):
             return self._send_asset(assets.page(__version__), "text/html; charset=utf-8")
+        if url.path == "/api/backup":   # a file to keep, not just JSON to look at
+            body = json.dumps(self.app.library.backup(), ensure_ascii=False, indent=1).encode()
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json; charset=utf-8")
+            self.send_header("Content-Disposition", f'attachment; filename="sonosyt-bibliothek-{date.today()}.json"')
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            if self.command != "HEAD":
+                self.wfile.write(body)
+            return None
         if url.path == "/app.css":
             return self._send_asset(assets.stylesheet(), assets.CSS)
         if url.path.startswith("/js/"):

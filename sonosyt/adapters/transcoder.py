@@ -125,6 +125,8 @@ class Transcoder:
         self._lock = threading.Lock()
         self._prefetch: queue.Queue[str] = queue.Queue()
         self._prefetch_workers = 0
+        self._pinned: set[str] = set()   # favourites: kept for good, converted ahead
+        self._keeper: threading.Thread | None = None
         for stale in self.cache_dir.glob("*.part"):  # left over from a crash
             stale.unlink(missing_ok=True)
 
@@ -181,6 +183,34 @@ class Transcoder:
             self._prefetch_workers += start
         for _ in range(start):
             threading.Thread(target=self._prefetch_loop, name="prefetch", daemon=True).start()
+
+    def pin(self, video_ids: list[str]) -> None:
+        """Keep these for good: never evicted or cleared, and converted ahead one by one
+        in the background - so they start at once, even if YouTube removes them."""
+        valid = {v for v in video_ids if VIDEO_ID_RE.match(v)}
+        with self._lock:
+            self._pinned = valid
+            if self._keeper and self._keeper.is_alive():
+                return
+            self._keeper = threading.Thread(target=self._keep_pinned, name="keep-favourites", daemon=True)
+            self._keeper.start()
+
+    def _keep_pinned(self, pause: float = 2.0) -> None:
+        while True:
+            with self._lock:
+                missing = [v for v in sorted(self._pinned) if not self.final_path(v).is_file()]
+            if not missing:
+                return
+            job = self.ensure(missing[0])
+            job.done.wait(1800)
+            if job.error:   # removed or blocked on YouTube: no endless retries
+                with self._lock:
+                    self._pinned.discard(missing[0])
+            time.sleep(pause)
+
+    def _is_pinned(self, path: Path) -> bool:
+        with self._lock:
+            return path.name.removesuffix(".mp3") in self._pinned
 
     def _prefetch_loop(self) -> None:
         while True:
@@ -292,16 +322,19 @@ class Transcoder:
 
     def cache_info(self) -> dict:
         files = [p for p in self.cache_dir.glob("*.mp3") if p.is_file()]
-        size = 0
+        size = kept = 0
         for path in files:
             with contextlib.suppress(OSError):
                 size += path.stat().st_size
-        return {"files": len(files), "bytes": size, "max_bytes": self.max_cache_bytes}
+                kept += self._is_pinned(path)
+        return {"files": len(files), "bytes": size, "max_bytes": self.max_cache_bytes, "pinned": kept}
 
     def clear_cache(self) -> int:
-        """Delete all finished conversions. Returns how many were removed."""
+        """Delete all finished conversions but the favourites. Returns how many were removed."""
         removed = 0
         for path in self.cache_dir.glob("*.mp3"):
+            if self._is_pinned(path):
+                continue
             try:
                 path.unlink()
                 removed += 1
@@ -322,7 +355,7 @@ class Transcoder:
         for _, size, path in sorted(files):
             if total <= self.max_cache_bytes:
                 break
-            if path == keep:
+            if path == keep or self._is_pinned(path):
                 continue
             path.unlink(missing_ok=True)
             total -= size

@@ -1,9 +1,11 @@
 import { $, state } from './00-core.js';
-import { api, el, speaker, store } from './01-helpers.js';
+import { api, buzz, el, speaker, store, toast } from './01-helpers.js';
 import { applySettings, settings } from './02-settings.js';
 import { openSheet } from './05-navigation.js';
+import { applyLibrary } from './07-library.js';
 import { alignVideo, syncVideo } from './19-video.js';
 import { loadAlarms } from './28-alarms.js';
+import { loadPresets } from './33-presets.js';
 
 // ---- settings sheet ---------------------------------------------------------------------------
 
@@ -47,7 +49,8 @@ function megabytes(bytes) {
 }
 
 export function showInfo(info) {
-  $('cacheInfo').textContent = `${info.cache.files} Titel, ${megabytes(info.cache.bytes)} von ${megabytes(info.cache.max_bytes)}`;
+  const kept = info.cache.pinned ? ` · ${info.cache.pinned} Favoriten fest gesichert` : '';
+  $('cacheInfo').textContent = `${info.cache.files} Titel, ${megabytes(info.cache.bytes)} von ${megabytes(info.cache.max_bytes)}${kept}`;
   const app = /sonosyt-app\/([\d.]+)/.exec(navigator.userAgent);
   $('about').textContent = `Server ${info.version} · yt-dlp ${info.ytdlp}` + (app ? ` · App ${app[1]}` : '');
 }
@@ -93,3 +96,45 @@ $('runDiagnose').onclick = async () => {
         : `Seit dem Start hat noch kein Lautsprecher Musik abgeholt. Bleibt das nach dem Abspielen so, blockiert eine Firewall den Weg zu ${d.stream_base}.`),
   );
 };
+
+// The whole way with real YouTube, run by the server; shows each step as it went.
+$('runSelfTest').onclick = async () => {
+  buzz();
+  $('runSelfTest').disabled = true;
+  $('selfTest').replaceChildren(el('div', 'hint', 'Selbsttest läuft … das dauert bis zu einer Minute.'));
+  try {
+    const report = await api('/api/selftest', {speaker: speaker()});
+    $('selfTest').replaceChildren(
+      el('div', 'check-summary', report.ok ? 'Alles in Ordnung.' : 'Etwas klemmt – siehe unten.'),
+      ...report.steps.map((s) => checkLine(s.ok ? true : s.required ? false : null,
+                                           `${s.name} · ${s.seconds.toLocaleString('de-DE')} s`, s.detail)));
+  } catch (e) {
+    $('selfTest').replaceChildren(checkLine(false, 'Selbsttest', e.message));
+  }
+  $('runSelfTest').disabled = false;
+};
+
+// Restoring a backup: pick the file, confirm with a second tap, then the server takes it over.
+let restoreArmed = 0;
+$('restoreLibrary').onclick = () => {
+  if (Date.now() - restoreArmed < 5000) { $('restoreFile').click(); return; }
+  restoreArmed = Date.now();
+  toast('Ersetzt die jetzige Bibliothek – zum Auswählen der Datei noch einmal tippen.');
+};
+$('restoreFile').onchange = async () => {
+  const file = $('restoreFile').files[0];
+  $('restoreFile').value = '';
+  restoreArmed = 0;
+  if (!file) return;
+  let data;
+  try { data = JSON.parse(await file.text()); }
+  catch (e) { return toast('Diese Datei lässt sich nicht lesen.', true); }
+  try {
+    const r = await api('/api/restore', {library: data});
+    applyLibrary(r.library);
+    toast(`Wiederhergestellt: ${r.favorites} Favoriten, ${r.playlists} Playlists, ${r.artists} Künstler`);
+    loadAlarms();
+    loadPresets();
+  } catch (e) { toast(e.message, true); }
+};
+

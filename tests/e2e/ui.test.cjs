@@ -337,3 +337,52 @@ test('keyboard: n plays the next track, space pauses', async (t) => {
   assert.ok(actions.includes('next') && actions.includes('pause'), actions.join());
   noErrors(errors);
 });
+
+test('settings: the self test lists every step', async (t) => {
+  const { page, errors } = await open(t);
+  await page.click('#openSettings');
+  await page.click('#runSelfTest');
+  await page.waitForSelector('#selfTest .check-line');
+  const lines = await page.locator('#selfTest .check-line span').allTextContents();
+  assert.ok(lines[0].startsWith('YouTube-Suche'), lines.join(' | '));
+  assert.ok(lines.some((l) => l.startsWith('Lautsprecher Wohnzimmer')));
+  assert.equal(await page.textContent('#selfTest .check-summary'), 'Alles in Ordnung.');
+  noErrors(errors);
+});
+
+test('library backup is downloaded and restored', async (t) => {
+  const { page, errors } = await open(t);
+  await searchFor(page, 'fred');
+  await menuOf(page, 1, 'Zu den Favoriten');
+  await page.click('#openSettings');
+  const [download] = await Promise.all([page.waitForEvent('download'), page.click('#backupLibrary')]);
+  assert.match(download.suggestedFilename(), /^sonosyt-bibliothek-\d{4}-\d{2}-\d{2}\.json$/);
+  const file = await download.path();
+  assert.equal(JSON.parse(fs.readFileSync(file, 'utf8')).favorites.length, 1);
+  await page.evaluate(() => fetch('/api/favorite', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ id: 'bbbbbbbbbbb', favorite: false }) }));
+  await page.click('#restoreLibrary');                 // first tap: warning
+  await toastSays(page, /noch einmal tippen/);
+  const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.click('#restoreLibrary')]);
+  await chooser.setFiles(file);
+  await toastSays(page, /Wiederhergestellt: 1 Favoriten/);
+  noErrors(errors);
+});
+
+test('a second device takes over settings and search history', async (t) => {
+  const { page, errors, base } = await open(t);
+  await page.click('#openSettings');
+  await page.click('[data-set=theme] [data-v=light]');
+  await page.click('[data-close]:visible');
+  await searchFor(page, 'boiler room');
+  await page.waitForTimeout(1200);   // changes reach the server a moment later
+  const tablet = await browser.newContext({ viewport: { width: 800, height: 1000 } });
+  t.after(() => tablet.close());
+  const other = await tablet.newPage();
+  await other.route(/^https:\/\//, (r) => r.abort());
+  await other.goto(base + '/');
+  await other.waitForFunction(() => document.documentElement.getAttribute('data-theme') === 'light');
+  await other.click('#tabs [data-tab=search]');
+  assert.ok((await other.locator('#recent').textContent()).includes('boiler room'));
+  noErrors(errors);
+});

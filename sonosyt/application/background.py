@@ -48,7 +48,7 @@ class Monitor:
 
     def __init__(self, speakers: SpeakerSystem, converter: AudioConverter, library: LibraryRepository,
                  playback: PlaybackService, autoplay: AutoplayService, alarms: AlarmService,
-                 interval: float = INTERVAL, chapters=None):
+                 interval: float = INTERVAL, chapters=None, sleep_fader=None):
         self.speakers = speakers
         self.converter = converter
         self.library = library
@@ -57,6 +57,7 @@ class Monitor:
         self.alarms = alarms
         self.interval = interval
         self.chapters = chapters
+        self.sleep_fader = sleep_fader
         self._next_checked: dict[str, tuple] = {}
 
     def prefetch_next(self, speaker: str, status: dict) -> str | None:
@@ -89,6 +90,8 @@ class Monitor:
                     self.chapters.prefetch(status["video_id"], status.get("duration"))
                 if speaker in autoplay:
                     self.autoplay.once(speaker, status)
+                if self.sleep_fader:
+                    self.sleep_fader.check(speaker, status)
             except Exception as exc:  # noqa: BLE001 - keep the loop alive
                 log.warning("monitoring %s failed: %s", speaker, exc)
 
